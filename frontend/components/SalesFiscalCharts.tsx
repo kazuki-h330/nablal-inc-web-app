@@ -108,7 +108,7 @@ export default function SalesFiscalCharts({
       .filter((row) => row.year_month === month)
       .reduce((sum, row) => sum + row.total, 0);
     return {
-      label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
+      label: `${Number(month.slice(5, 7))}月`,
       values: [...values, Math.max(0, allSum - topSum)],
     };
   });
@@ -121,7 +121,7 @@ export default function SalesFiscalCharts({
     ),
   }));
   const customerStackSeries = months.map((month, index) => ({
-    label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
+    label: `${Number(month.slice(5, 7))}月`,
     color: MONTH_COLORS[index % MONTH_COLORS.length],
   }));
 
@@ -129,7 +129,7 @@ export default function SalesFiscalCharts({
     label: name,
     color: customerColor(name, index),
     points: months.map((month) => ({
-      label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
+      label: `${Number(month.slice(5, 7))}月`,
       value: monthCustomerMap.get(`${month}|${name}`) ?? 0,
     })),
   }));

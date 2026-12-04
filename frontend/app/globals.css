@@ -641,11 +641,16 @@ tbody tr:hover {
 
 .home-graph-grid .gantt-scale {
   padding-left: 158px;
+  font-size: 11px;
 }
 
 .home-graph-grid .gantt-axis {
   padding-left: 160px;
   padding-right: 86px;
+}
+
+.home-graph-grid .gantt-axis-track > span {
+  font-size: 10px;
 }
 
 .home-graph-grid .gantt-label .small {
@@ -2547,8 +2552,9 @@ tbody tr:hover {
   top: 5px;
   transform: translateX(-50%);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 11px;
   white-space: nowrap;
+  letter-spacing: -0.02em;
 }
 
 .gantt-axis-track > .gantt-today-label {

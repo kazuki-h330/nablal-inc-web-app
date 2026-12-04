@@ -1,11 +1,9 @@
 import { formatDate, yen } from "@/lib/format";
 import type { GanttPoint } from "@/lib/types";
 
-function formatTimestamp(value: number): string {
+function formatYearMonth(value: number): string {
   const date = new Date(value);
-  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(
-    date.getDate(),
-  ).padStart(2, "0")}`;
+  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
 export default function GanttChart({
@@ -30,7 +28,7 @@ export default function GanttChart({
   const todayTime = today.getTime();
   const todayPercent =
     todayTime >= start && todayTime <= end ? ((todayTime - start) / span) * 100 : null;
-  const tickCount = 6;
+  const tickCount = 4;
   const ticks = Array.from({ length: tickCount + 1 }, (_, index) => {
     const value = start + (span * index) / tickCount;
     const date = new Date(value);
@@ -43,8 +41,8 @@ export default function GanttChart({
   return (
     <div className="gantt">
       <div className="gantt-scale">
-        <span>{formatTimestamp(start)}</span>
-        <span>{formatTimestamp(end)}</span>
+        <span>{formatYearMonth(start)}</span>
+        <span>{formatYearMonth(end)}</span>
       </div>
       <div className="gantt-axis">
         <div className="gantt-axis-track">

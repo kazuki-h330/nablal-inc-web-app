@@ -81,7 +81,7 @@ export default function QuoteOriginChart({
     return {
       label:
         mode === "monthly"
-          ? `${period.slice(2, 4)}/${period.slice(5, 7)}`
+          ? `${Number(period.slice(5, 7))}月`
           : `${period}年度`,
       values: orderedOrigins.map((origin) => {
         const amount = valueMap.get(`${period}|${origin}`) ?? 0;

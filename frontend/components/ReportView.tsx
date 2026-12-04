@@ -475,7 +475,7 @@ export default function ReportView({
       0,
     );
     return {
-      label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
+      label: `${Number(month.slice(5, 7))}月`,
       values: [...values, Math.max(0, allSum - topSum)],
     };
   });
