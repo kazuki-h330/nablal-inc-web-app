@@ -396,7 +396,7 @@ thead th {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -3292,6 +3292,10 @@ td:has(> .table-actions) {
   white-space: nowrap;
 }
 
+.ledger-table th {
+  overflow: visible;
+}
+
 .ledger-table .btn-sm {
   padding: 5px 6px;
   font-size: 11px;
@@ -3322,43 +3326,44 @@ td.cell-wrap {
 }
 
 .sales-table th:nth-child(1) { width: 3%; }
-.sales-table th:nth-child(2) { width: 6%; }
-.sales-table th:nth-child(3) { width: 7%; }
-.sales-table th:nth-child(4) { width: 11%; }
-.sales-table th:nth-child(5) { width: 11%; }
-.sales-table th:nth-child(6) { width: 4%; }
-.sales-table th:nth-child(7) { width: 6%; }
-.sales-table th:nth-child(8) { width: 7%; }
-.sales-table th:nth-child(9) { width: 5%; }
+.sales-table th:nth-child(2) { width: 7%; }
+.sales-table th:nth-child(3) { width: 8%; }
+.sales-table th:nth-child(4) { width: 12%; }
+.sales-table th:nth-child(5) { width: 13%; }
+.sales-table th:nth-child(6) { width: 5%; }
+.sales-table th:nth-child(7) { width: 7%; }
+.sales-table th:nth-child(8) { width: 8%; }
+.sales-table th:nth-child(9) { width: 6%; }
 .sales-table th:nth-child(10) { width: 7%; }
 .sales-table th:nth-child(11) { width: 5%; }
-.sales-table th:nth-child(12) { width: 5%; }
-.sales-table th:nth-child(13) { width: 23%; }
+.sales-table th:nth-child(12) { width: 6%; }
+.sales-table th:nth-child(13) { width: 13%; }
 
 .quotes-table { table-layout: fixed; width: 100%; }
 .quotes-table th, .quotes-table td { overflow: hidden; text-overflow: ellipsis; }
+.quotes-table th { overflow: visible; }
 .quotes-table th:nth-child(1) { width: 4%; }
-.quotes-table th:nth-child(2) { width: 11%; }
-.quotes-table th:nth-child(3) { width: 14%; }
-.quotes-table th:nth-child(4) { width: 27%; }
+.quotes-table th:nth-child(2) { width: 12%; }
+.quotes-table th:nth-child(3) { width: 15%; }
+.quotes-table th:nth-child(4) { width: 29%; }
 .quotes-table th:nth-child(5) { width: 9%; }
-.quotes-table th:nth-child(6) { width: 8%; }
+.quotes-table th:nth-child(6) { width: 9%; }
 .quotes-table th:nth-child(7) { width: 9%; }
-.quotes-table th:nth-child(8) { width: 18%; }
+.quotes-table th:nth-child(8) { width: 13%; }
 .quotes-table td.cell-wrap { overflow: visible; text-overflow: clip; white-space: normal; word-break: break-word; }
 
 .orders-table th:nth-child(1) { width: 3%; }
 .orders-table th:nth-child(2) { width: 10%; }
-.orders-table th:nth-child(3) { width: 11%; }
-.orders-table th:nth-child(4) { width: 13%; }
-.orders-table th:nth-child(5) { width: 8%; }
-.orders-table th:nth-child(6) { width: 8%; }
+.orders-table th:nth-child(3) { width: 12%; }
+.orders-table th:nth-child(4) { width: 15%; }
+.orders-table th:nth-child(5) { width: 9%; }
+.orders-table th:nth-child(6) { width: 9%; }
 .orders-table th:nth-child(7) { width: 4%; }
-.orders-table th:nth-child(8) { width: 6%; }
+.orders-table th:nth-child(8) { width: 7%; }
 .orders-table th:nth-child(9) { width: 3%; }
-.orders-table th:nth-child(10) { width: 6%; }
-.orders-table th:nth-child(11) { width: 7%; }
-.orders-table th:nth-child(12) { width: 21%; }
+.orders-table th:nth-child(10) { width: 7%; }
+.orders-table th:nth-child(11) { width: 8%; }
+.orders-table th:nth-child(12) { width: 13%; }
 
 
 @media (max-width: 1500px) {
@@ -3373,6 +3378,10 @@ td.cell-wrap {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .ledger-table th {
+    overflow: visible;
   }
 
   .ledger-table td:has(> .table-actions) {
@@ -3401,15 +3410,15 @@ td.cell-wrap {
   }
 
   .sales-table th:nth-child(1) { width: 3%; }
-  .sales-table th:nth-child(3) { width: 9%; }
-  .sales-table th:nth-child(4) { width: 13%; }
-  .sales-table th:nth-child(5) { width: 20%; }
+  .sales-table th:nth-child(3) { width: 10%; }
+  .sales-table th:nth-child(4) { width: 14%; }
+  .sales-table th:nth-child(5) { width: 22%; }
   .sales-table th:nth-child(6) { width: 5%; }
-  .sales-table th:nth-child(7) { width: 7%; }
+  .sales-table th:nth-child(7) { width: 8%; }
   .sales-table th:nth-child(8) { width: 9%; }
   .sales-table th:nth-child(10) { width: 10%; }
-  .sales-table th:nth-child(12) { width: 5%; }
-  .sales-table th:nth-child(13) { width: 19%; }
+  .sales-table th:nth-child(12) { width: 6%; }
+  .sales-table th:nth-child(13) { width: 13%; }
 
   .orders-table th:nth-child(7),
   .orders-table td:nth-child(7),
@@ -3419,28 +3428,29 @@ td.cell-wrap {
   }
 
   .orders-table th:nth-child(1) { width: 3%; }
-  .orders-table th:nth-child(2) { width: 11%; }
-  .orders-table th:nth-child(3) { width: 13%; }
-  .orders-table th:nth-child(4) { width: 14%; }
-  .orders-table th:nth-child(5) { width: 8%; }
-  .orders-table th:nth-child(6) { width: 8%; }
-  .orders-table th:nth-child(8) { width: 7%; }
+  .orders-table th:nth-child(2) { width: 12%; }
+  .orders-table th:nth-child(3) { width: 15%; }
+  .orders-table th:nth-child(4) { width: 17%; }
+  .orders-table th:nth-child(5) { width: 9%; }
+  .orders-table th:nth-child(6) { width: 9%; }
+  .orders-table th:nth-child(8) { width: 8%; }
   .orders-table th:nth-child(10) { width: 7%; }
-  .orders-table th:nth-child(11) { width: 8%; }
-  .orders-table th:nth-child(12) { width: 21%; }
+  .orders-table th:nth-child(11) { width: 7%; }
+  .orders-table th:nth-child(12) { width: 13%; }
 }
 
 .invoices-table { table-layout: fixed; width: 100%; }
 .invoices-table th, .invoices-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invoices-table th { overflow: visible; }
 .invoices-table th:last-child, .invoices-table td:last-child { overflow: visible; white-space: nowrap; }
 .invoices-table th:nth-child(1) { width: 4%; }
-.invoices-table th:nth-child(2) { width: 12%; }
-.invoices-table th:nth-child(3) { width: 15%; }
-.invoices-table th:nth-child(4) { width: 20%; }
-.invoices-table th:nth-child(5) { width: 10%; }
+.invoices-table th:nth-child(2) { width: 13%; }
+.invoices-table th:nth-child(3) { width: 16%; }
+.invoices-table th:nth-child(4) { width: 22%; }
+.invoices-table th:nth-child(5) { width: 11%; }
 .invoices-table th:nth-child(6) { width: 12%; }
-.invoices-table th:nth-child(7) { width: 8%; }
-.invoices-table th:nth-child(8) { width: 19%; }
+.invoices-table th:nth-child(7) { width: 9%; }
+.invoices-table th:nth-child(8) { width: 13%; }
 
 @media (max-width: 1250px) {
   .items-table th,
@@ -3461,15 +3471,15 @@ td.cell-wrap {
   }
 
   .sales-table th:nth-child(1) { width: 3%; }
-  .sales-table th:nth-child(3) { width: 8%; }
-  .sales-table th:nth-child(4) { width: 12%; }
-  .sales-table th:nth-child(5) { width: 18%; }
+  .sales-table th:nth-child(3) { width: 10%; }
+  .sales-table th:nth-child(4) { width: 14%; }
+  .sales-table th:nth-child(5) { width: 22%; }
   .sales-table th:nth-child(6) { width: 5%; }
-  .sales-table th:nth-child(7) { width: 7%; }
-  .sales-table th:nth-child(8) { width: 8%; }
-  .sales-table th:nth-child(10) { width: 11%; }
-  .sales-table th:nth-child(12) { width: 5%; }
-  .sales-table th:nth-child(13) { width: 23%; }
+  .sales-table th:nth-child(7) { width: 8%; }
+  .sales-table th:nth-child(8) { width: 9%; }
+  .sales-table th:nth-child(10) { width: 10%; }
+  .sales-table th:nth-child(12) { width: 6%; }
+  .sales-table th:nth-child(13) { width: 13%; }
 
   .orders-table th:nth-child(7),
   .orders-table td:nth-child(7),
@@ -3478,12 +3488,12 @@ td.cell-wrap {
     display: none;
   }
 
-  .orders-table th:nth-child(3) { width: 14%; }
-  .orders-table th:nth-child(4) { width: 20%; }
-  .orders-table th:nth-child(8) { width: 7%; }
-  .orders-table th:nth-child(10) { width: 7%; }
-  .orders-table th:nth-child(11) { width: 7%; }
-  .orders-table th:nth-child(12) { width: 21%; }
+  .orders-table th:nth-child(3) { width: 16%; }
+  .orders-table th:nth-child(4) { width: 22%; }
+  .orders-table th:nth-child(8) { width: 8%; }
+  .orders-table th:nth-child(10) { width: 8%; }
+  .orders-table th:nth-child(11) { width: 8%; }
+  .orders-table th:nth-child(12) { width: 13%; }
 }
 
 @media (max-width: 700px) {
