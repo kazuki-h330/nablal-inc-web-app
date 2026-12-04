@@ -15,7 +15,7 @@ import StackedBarChart from "@/components/StackedBarChart";
 import { OrderStatusBadge } from "@/components/StatusBadge";
 import { apiFetch } from "@/lib/api";
 import { customerColor, TREND_COLORS } from "@/lib/customerColors";
-import { formatDate, senyen, yen } from "@/lib/format";
+import { formatDate, sen, senyen, yen } from "@/lib/format";
 import type {
   Analytics,
   Customer,
@@ -475,7 +475,7 @@ export default function ReportView({
       0,
     );
     return {
-      label: `${Number(month.slice(5, 7))}月`,
+      label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
       values: [...values, Math.max(0, allSum - topSum)],
     };
   });
@@ -784,7 +784,7 @@ export default function ReportView({
               }}
             >
               <div>
-                <h2 className="report-title">売上推移</h2>
+                <h2 className="report-title">売上推移（千円）</h2>
                 <p className="small muted" style={{ marginTop: 2 }}>
                   月別実績の売上を時系列で表示しています。
                 </p>
@@ -819,14 +819,14 @@ export default function ReportView({
       {tab === "sales" ? (
         <div className="card">
           <div className="card-body">
-            <h2 className="report-title">売上推移（顧客別）</h2>
+            <h2 className="report-title">売上推移（顧客別・千円）</h2>
             <p className="small muted" style={{ marginTop: 2 }}>
               ★データベースの売上を年度別（5月〜翌4月）・顧客別に積み上げています。上位8社と「その他」を表示します。
             </p>
             <StackedBarChart
               series={salesSeries}
               rows={salesRows}
-              formatValue={senyen}
+              formatValue={sen}
               formatExact={yen}
               height={340}
               ariaLabel="年度別・顧客別の売上推移"
@@ -854,7 +854,7 @@ export default function ReportView({
                   {series.label}
                 </h2>
                 <p className="small muted" style={{ marginTop: 2 }}>
-                  年度別（5月〜翌4月）の売上推移
+                  年度別（5月〜翌4月）の売上推移（千円）
                 </p>
                 <LineChart
                   series={[
@@ -867,7 +867,7 @@ export default function ReportView({
                       })),
                     },
                   ]}
-                  formatValue={senyen}
+                  formatValue={sen}
                   formatExact={yen}
                   height={220}
                   showLegend={false}
@@ -968,7 +968,7 @@ export default function ReportView({
       {tab === "forecast" ? (
         <div className="card">
           <div className="card-body">
-            <h2 className="report-title">月別売上予測（客先別）</h2>
+            <h2 className="report-title">月別売上予測（客先別・千円）</h2>
             <div className="chart-heading-row" style={{ marginTop: 2 }}>
               <p className="small muted" style={{ margin: 0 }}>
                 受注の開始年月から納期までを月商で積み上げています。上位6社と「その他」に分け、黒い線は実績（全体）です。
@@ -987,7 +987,7 @@ export default function ReportView({
             <StackedBarChart
               series={forecastSeries}
               rows={visibleForecastRows}
-              formatValue={senyen}
+              formatValue={sen}
               formatExact={yen}
               height={340}
               lineLabel="実績（全体）"

@@ -130,7 +130,7 @@ export default function StackedBarChart({
                   stroke="#e2d9cc"
                   strokeWidth="1"
                 />
-                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="15" fill="#7c7468">
+                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="12" fill="#7c7468">
                   {formatValue(value)}
                 </text>
               </g>
@@ -143,7 +143,7 @@ export default function StackedBarChart({
             let accumulated = 0;
             const labelStep = Math.max(
               1,
-              Math.ceil(rows.length / Math.max(3, Math.floor(plotWidth / 40))),
+              Math.ceil(rows.length / Math.max(3, Math.floor(plotWidth / 32))),
             );
             return (
               <g key={row.label}>
@@ -195,7 +195,7 @@ export default function StackedBarChart({
                     x={center}
                     y={xLabelAngle ? height - 24 : height - 16}
                     textAnchor={xLabelAngle ? "end" : "middle"}
-                    fontSize="14"
+                    fontSize="11"
                     fill="#7c7468"
                     transform={
                       xLabelAngle ? `rotate(${xLabelAngle} ${center} ${height - 24})` : undefined

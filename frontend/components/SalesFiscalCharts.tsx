@@ -8,7 +8,7 @@ import HorizontalStackedBarChart from "@/components/HorizontalStackedBarChart";
 import StackedBarChart from "@/components/StackedBarChart";
 import { apiFetch } from "@/lib/api";
 import { customerColor } from "@/lib/customerColors";
-import { senyen, yen } from "@/lib/format";
+import { sen, yen } from "@/lib/format";
 import type { SalesFiscalResponse } from "@/lib/types";
 
 const MONTH_COLORS = [
@@ -27,7 +27,7 @@ const MONTH_COLORS = [
 ];
 
 function compactYen(value: number): string {
-  return senyen(value);
+  return sen(value);
 }
 
 export default function SalesFiscalCharts({
@@ -108,7 +108,7 @@ export default function SalesFiscalCharts({
       .filter((row) => row.year_month === month)
       .reduce((sum, row) => sum + row.total, 0);
     return {
-      label: `${Number(month.slice(5, 7))}月`,
+      label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
       values: [...values, Math.max(0, allSum - topSum)],
     };
   });
@@ -121,7 +121,7 @@ export default function SalesFiscalCharts({
     ),
   }));
   const customerStackSeries = months.map((month, index) => ({
-    label: `${Number(month.slice(5, 7))}月`,
+    label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
     color: MONTH_COLORS[index % MONTH_COLORS.length],
   }));
 
@@ -129,7 +129,7 @@ export default function SalesFiscalCharts({
     label: name,
     color: customerColor(name, index),
     points: months.map((month) => ({
-      label: `${Number(month.slice(5, 7))}月`,
+      label: `${month.slice(2, 4)}/${month.slice(5, 7)}`,
       value: monthCustomerMap.get(`${month}|${name}`) ?? 0,
     })),
   }));
@@ -148,7 +148,7 @@ export default function SalesFiscalCharts({
 
       <div className="card">
         <div className="card-body">
-          <h2 className="report-title">月別売上高</h2>
+          <h2 className="report-title">月別売上高（千円）</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
             {fiscalYear}年度の月別売上を客先別に積み上げています。
           </p>
@@ -167,7 +167,7 @@ export default function SalesFiscalCharts({
 
       <div className="card">
         <div className="card-body">
-          <h2 className="report-title">客先別売上高</h2>
+          <h2 className="report-title">客先別売上高（千円）</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
             {fiscalYear}年度の客先別売上を月別に積み上げています。
           </p>
@@ -184,7 +184,7 @@ export default function SalesFiscalCharts({
 
       <div className="card">
         <div className="card-body">
-          <h2 className="report-title">顧客別売上推移</h2>
+          <h2 className="report-title">顧客別売上推移（千円）</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
             {fiscalYear}年度の主要顧客の月別推移です。
           </p>

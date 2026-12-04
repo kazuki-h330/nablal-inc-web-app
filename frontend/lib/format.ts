@@ -12,6 +12,10 @@ export function senyen(value: number): string {
   return `${Math.round(value / 1000).toLocaleString("ja-JP")}千円`;
 }
 
+export function sen(value: number): string {
+  return Math.round(value / 1000).toLocaleString("ja-JP");
+}
+
 
 export function estimatedNoteLines(text: string, charsPerLine = 52): number {
   if (!text.trim()) return 0;

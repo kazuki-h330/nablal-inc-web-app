@@ -83,7 +83,7 @@ export default function HorizontalStackedBarChart({
                   x={lineX}
                   y={height - 14}
                   textAnchor="middle"
-                  fontSize="13"
+                  fontSize="11"
                   fill="#7c7468"
                 >
                   {formatValue(value)}
@@ -102,7 +102,7 @@ export default function HorizontalStackedBarChart({
                   x={padding.left - 10}
                   y={centerY + 4}
                   textAnchor="end"
-                  fontSize="13"
+                  fontSize="11"
                   fill="#4b453c"
                 >
                   {row.label}
