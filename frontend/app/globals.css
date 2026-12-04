@@ -70,8 +70,14 @@ textarea {
   border-right: 1px solid var(--border);
 }
 
+.sidebar-logo {
+  padding: 0 12px 18px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--sidebar-text) 15%, transparent);
+}
+
 .sidebar-label {
-  padding: 0 12px 14px;
+  padding: 10px 12px 14px;
   color: var(--sidebar-muted);
   font-size: 10px;
   font-weight: 600;
@@ -1951,6 +1957,11 @@ tbody tr:hover {
   border-radius: 0 0 2px 2px;
   background: var(--primary);
   content: "";
+}
+
+.login-logo {
+  text-align: center;
+  margin-bottom: 24px;
 }
 
 .login-title {

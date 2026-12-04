@@ -13,3 +13,6 @@ import_out.txt
 *_real.json
 *.pem
 *.key
+
+.vercel
+.env*
