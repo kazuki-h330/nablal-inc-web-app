@@ -1,0 +1,27 @@
+{
+  "missing_customers": [],
+  "missing_items": [],
+  "missing_backlog": [],
+  "customers": 51,
+  "items": 724,
+  "item_variants": 826,
+  "orders": 20,
+  "order_units": 3102,
+  "order_total": 60815000,
+  "backlog_remaining": 1798,
+  "backlog_amount": 37375000,
+  "quotes": 330,
+  "quote_total": 75348500,
+  "quote_detail_matches": 330,
+  "monthly_actual_months": 113,
+  "monthly_actual_total": 406306425,
+  "monthly_forecast_months": 45,
+  "monthly_forecast_total": 60815000,
+  "sales_records": 1859,
+  "sales_total": 408766425,
+  "quote_statuses": {
+    "rejected": 144,
+    "accepted": 168,
+    "on_hold": 18
+  }
+}

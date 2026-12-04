@@ -1,0 +1,720 @@
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class UserRead(BaseModel):
+    id: int
+    email: str
+    name: str
+    role: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CustomerBase(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=200)
+    display_name: str | None = Field(default=None, max_length=200)
+    contact_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    is_active: bool = True
+
+
+class CustomerCreate(CustomerBase):
+    code: str | None = Field(default=None, max_length=50)
+
+
+class CustomerUpdate(BaseModel):
+    code: str | None = Field(default=None, min_length=1, max_length=50)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    display_name: str | None = Field(default=None, max_length=200)
+    contact_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    is_active: bool | None = None
+
+
+class CustomerRead(CustomerBase):
+    id: int
+    created_at: datetime
+    total_amount: int | None = None
+    total_quantity: int | None = None
+    first_year: int | None = None
+    last_year: int | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ItemBase(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(default="個", max_length=20)
+    category: str | None = None
+    unit_price: int = 0
+    is_active: bool = True
+    customer_id: int | None = None
+    display_name: str | None = None
+    order_count: int | None = None
+    total_quantity: int | None = None
+    total_amount: int | None = None
+    first_year: int | None = None
+    last_year: int | None = None
+    process_type: str | None = None
+
+
+class ItemCreate(ItemBase):
+    code: str | None = Field(default=None, max_length=50)
+
+
+class ItemUpdate(BaseModel):
+    code: str | None = Field(default=None, max_length=50)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    unit: str | None = Field(default=None, max_length=20)
+    category: str | None = None
+    unit_price: int | None = None
+    is_active: bool | None = None
+    customer_id: int | None = None
+    display_name: str | None = None
+    order_count: int | None = None
+    total_quantity: int | None = None
+    total_amount: int | None = None
+    first_year: int | None = None
+    last_year: int | None = None
+    process_type: str | None = None
+
+
+class ItemRead(ItemBase):
+    id: int
+    customer_name: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OrderLineCreate(BaseModel):
+    item_id: int | None = None
+    description: str | None = None
+    quantity: int = Field(default=1, ge=1)
+    unit_price: int = 0
+    delivered_quantity: int = Field(default=0, ge=0)
+
+
+class OrderLineRead(BaseModel):
+    id: int
+    item_id: int | None
+    item_name: str
+    description: str | None
+    quantity: int
+    unit_price: int
+    delivered_quantity: int
+    remaining_quantity: int
+    line_total: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OrderCreate(BaseModel):
+    customer_id: int
+    project_name: str | None = None
+    order_date: date
+    due_date: date | None = None
+    status: str = "open"
+    notes: str | None = None
+    start_month: date | None = None
+    monthly_quantity: int | None = None
+    monthly_amount: int | None = None
+    month_count: int | None = None
+    fiscal_year: int | None = None
+    lines: list[OrderLineCreate] = Field(min_length=1)
+
+
+class OrderUpdate(BaseModel):
+    customer_id: int | None = None
+    project_name: str | None = None
+    order_date: date | None = None
+    due_date: date | None = None
+    status: str | None = None
+    notes: str | None = None
+    start_month: date | None = None
+    monthly_quantity: int | None = None
+    monthly_amount: int | None = None
+    month_count: int | None = None
+    fiscal_year: int | None = None
+    lines: list[OrderLineCreate] | None = None
+
+
+class OrderRead(BaseModel):
+    id: int
+    order_no: str
+    customer_id: int
+    customer_name: str
+    project_name: str | None
+    order_date: date
+    due_date: date | None
+    status: str
+    notes: str | None
+    total_amount: int
+    numbering_status: str
+    line_count: int
+    remaining_quantity: int
+    start_month: date | None
+    monthly_quantity: int | None
+    monthly_amount: int | None
+    month_count: int | None
+    fiscal_year: int | None
+    created_at: datetime
+    lines: list[OrderLineRead]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QuoteLineCreate(BaseModel):
+    item_id: int | None = None
+    description: str | None = None
+    quantity: int = Field(default=1, ge=1)
+    unit_price: int = 0
+    amount: int | None = None
+
+
+class QuoteLineRead(BaseModel):
+    id: int
+    item_id: int | None
+    item_name: str
+    description: str | None
+    quantity: int
+    unit_price: int
+    amount: int | None
+    line_total: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QuoteCreate(BaseModel):
+    customer_id: int
+    project_name: str | None = None
+    contact_person: str | None = None
+    order_source: str | None = None
+    quote_date: date
+    status: str = "draft"
+    notes: str | None = None
+    origin: str | None = None
+    judgment: str | None = None
+    quantity: int | None = None
+    unit: str | None = None
+    charge: int | None = None
+    size: str | None = None
+    competitor: str | None = None
+    chuck: str | None = None
+    business_model: str | None = None
+    difficulty: str | None = None
+    due_term: str | None = None
+    busy: str | None = None
+    track_record: str | None = None
+    machine: str | None = None
+    software: str | None = None
+    travel: str | None = None
+    base_charge: int | None = None
+    p_value: float | None = None
+    outsourcing_rate: float | None = None
+    process_rows: list[dict] | None = None
+    initial_items: list[dict] | None = None
+    initial_recovery_rate: int | None = 100
+    initial_before: int | None = 0
+    initial_adjustment: int | None = 0
+    initial_after: int | None = 0
+    final_amount: int | None = 0
+    lines: list[QuoteLineCreate] = Field(min_length=1)
+
+
+class QuoteUpdate(BaseModel):
+    customer_id: int | None = None
+    project_name: str | None = None
+    contact_person: str | None = None
+    order_source: str | None = None
+    quote_date: date | None = None
+    status: str | None = None
+    notes: str | None = None
+    origin: str | None = None
+    judgment: str | None = None
+    quantity: int | None = None
+    unit: str | None = None
+    charge: int | None = None
+    size: str | None = None
+    competitor: str | None = None
+    chuck: str | None = None
+    business_model: str | None = None
+    difficulty: str | None = None
+    due_term: str | None = None
+    busy: str | None = None
+    track_record: str | None = None
+    machine: str | None = None
+    software: str | None = None
+    travel: str | None = None
+    base_charge: int | None = None
+    p_value: float | None = None
+    outsourcing_rate: float | None = None
+    process_rows: list[dict] | None = None
+    initial_items: list[dict] | None = None
+    initial_recovery_rate: int | None = None
+    initial_before: int | None = None
+    initial_adjustment: int | None = None
+    initial_after: int | None = None
+    final_amount: int | None = None
+    lines: list[QuoteLineCreate] | None = None
+
+
+class QuoteRead(BaseModel):
+    id: int
+    quote_no: str
+    customer_id: int
+    customer_name: str
+    project_name: str | None
+    contact_person: str | None
+    order_source: str | None
+    quote_date: date
+    status: str
+    notes: str | None
+    total_amount: int
+    line_count: int
+    source: str
+    origin: str | None
+    judgment: str | None
+    quantity: int | None
+    unit: str = "個"
+    charge: int | None
+    size: str | None
+    competitor: str | None
+    chuck: str | None
+    business_model: str | None
+    difficulty: str | None
+    due_term: str | None
+    busy: str | None
+    track_record: str | None
+    machine: str | None
+    software: str | None
+    travel: str | None
+    base_charge: int | None = None
+    p_value: float | None = None
+    outsourcing_rate: float | None = None
+    process_rows: list[dict] = Field(default_factory=list)
+    initial_items: list[dict] = Field(default_factory=list)
+    initial_recovery_rate: int = 100
+    initial_before: int = 0
+    initial_adjustment: int = 0
+    initial_after: int = 0
+    final_amount: int = 0
+    created_at: datetime
+    lines: list[QuoteLineRead]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InvoiceLineCreate(BaseModel):
+    line_date: date | None = None
+    slip_no: str | None = None
+    description: str | None = None
+    quantity: int = 0
+    unit: str = "個"
+    unit_price: int = 0
+    amount: int = 0
+
+
+class InvoiceLineRead(BaseModel):
+    id: int
+    line_date: date | None
+    slip_no: str | None
+    description: str | None
+    quantity: int
+    unit: str
+    unit_price: int
+    amount: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InvoiceCreate(BaseModel):
+    customer_id: int
+    issue_date: date
+    billing_month: str | None = None
+    due_date: date | None = None
+    subject: str | None = None
+    contact_name: str | None = None
+    delivery_place: str | None = "ご指定のとおり"
+    transaction_method: str | None = "ご指定のとおり"
+    tax_rate: int = 10
+    rounding: int = 0
+    quote_amount: int = 0
+    registration_number: str | None = "Ｔ1-1400-0205-3956"
+    status: str = "draft"
+    notes: str | None = None
+    lines: list[InvoiceLineCreate] = Field(default_factory=list)
+
+
+class InvoiceUpdate(BaseModel):
+    customer_id: int | None = None
+    issue_date: date | None = None
+    billing_month: str | None = None
+    due_date: date | None = None
+    subject: str | None = None
+    contact_name: str | None = None
+    delivery_place: str | None = None
+    transaction_method: str | None = None
+    tax_rate: int | None = None
+    rounding: int | None = None
+    quote_amount: int | None = None
+    registration_number: str | None = None
+    status: str | None = None
+    notes: str | None = None
+    lines: list[InvoiceLineCreate] | None = None
+
+
+class InvoiceRead(BaseModel):
+    id: int
+    invoice_no: str
+    customer_id: int
+    customer_name: str
+    issue_date: date
+    billing_month: str | None = None
+    due_date: date | None
+    subject: str | None
+    contact_name: str | None
+    delivery_place: str | None
+    transaction_method: str | None
+    tax_rate: int
+    subtotal: int
+    tax_amount: int
+    rounding: int
+    total_amount: int
+    quote_amount: int
+    registration_number: str | None
+    status: str
+    notes: str | None
+    line_count: int
+    created_at: datetime
+    lines: list[InvoiceLineRead]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InvoiceSalesLine(BaseModel):
+    line_date: date | None
+    slip_no: str | None
+    description: str
+    quantity: int
+    unit: str
+    unit_price: int
+    amount: int
+
+
+class InvoiceSalesLines(BaseModel):
+    lines: list[InvoiceSalesLine]
+    subtotal: int
+    closing_day: str | None = None
+    period_start: date | None = None
+    period_end: date | None = None
+
+
+class DashboardStats(BaseModel):
+    customers: int
+    active_customers: int
+    items: int
+    open_orders: int
+    quote_count: int
+    order_total: int
+    recent_orders: list[OrderRead]
+
+
+class DeliveryLineCreate(BaseModel):
+    order_line_id: int
+    quantity: int = Field(ge=1)
+
+
+class DeliveryCreate(BaseModel):
+    order_id: int
+    delivery_date: date
+    notes: str | None = None
+    process_type: str | None = "加工"
+    lines: list[DeliveryLineCreate] = Field(min_length=1)
+
+
+class DeliveryLineRead(BaseModel):
+    id: int
+    order_line_id: int
+    item_name: str
+    quantity: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DeliveryRead(BaseModel):
+    id: int
+    delivery_no: str
+    order_id: int
+    order_no: str
+    customer_name: str
+    delivery_date: date
+    notes: str | None
+    total_quantity: int
+    lines: list[DeliveryLineRead]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MonthlyPoint(BaseModel):
+    year_month: str
+    actual: int
+    forecast: int
+
+
+class SalesTrendPoint(BaseModel):
+    year_month: str
+    total: int
+
+
+class TopCustomerPoint(BaseModel):
+    customer_name: str
+    total: int
+    share: float
+
+
+class SalesFiscalCustomerPoint(BaseModel):
+    customer_name: str
+    total: int
+    share: float
+
+
+class SalesFiscalMonthCustomerPoint(BaseModel):
+    year_month: str
+    customer_name: str
+    total: int
+
+
+class SalesFiscalResponse(BaseModel):
+    fiscal_year: int
+    months: list[SalesTrendPoint]
+    customers: list[SalesFiscalCustomerPoint]
+    monthly_by_customer: list[SalesFiscalMonthCustomerPoint]
+
+
+class ProductSharePoint(BaseModel):
+    item_name: str
+    quantity: int
+    total: int
+
+
+class BacklogCustomerPoint(BaseModel):
+    customer_name: str
+    order_count: int
+    remaining_quantity: int
+    remaining_amount: int
+
+
+class QuoteMonthlyPoint(BaseModel):
+    year_month: str
+    source: str
+    count: int
+    total: int
+    accepted: int
+    rejected: int
+    on_hold: int
+
+
+class GanttPoint(BaseModel):
+    order_no: str
+    customer_name: str
+    project_name: str | None
+    order_date: date
+    start_date: date
+    due_date: date | None
+    status: str
+    total_amount: int
+
+
+class OrderScalePoint(BaseModel):
+    customer_name: str
+    order_count: int
+    quantity: int
+    total_amount: int
+
+
+class SalesYearCustomerPoint(BaseModel):
+    year: int
+    customer_name: str
+    total: int
+
+
+class TrendPoint(BaseModel):
+    year: int
+    total: int
+
+
+class CustomerTrendSeries(BaseModel):
+    key: str
+    label: str
+    points: list[TrendPoint]
+
+
+class ForecastCustomerPoint(BaseModel):
+    year_month: str
+    customer_name: str
+    total: int
+
+
+class QuoteJudgmentPoint(BaseModel):
+    year: int
+    judgment: str
+    count: int
+    total: int
+
+
+class QuoteMachinePoint(BaseModel):
+    machine: str
+    count: int
+    accepted_count: int
+    total: int
+    accepted_total: int
+
+
+class QuoteSoftwarePoint(BaseModel):
+    software: str
+    count: int
+    accepted_total: int
+
+
+class QuoteJudgmentSharePoint(BaseModel):
+    judgment: str
+    count: int
+    total: int
+
+
+class QuoteMonthlyStatusPoint(BaseModel):
+    year_month: str
+    accepted: int
+    urgent: int = 0
+    rejected: int
+    on_hold: int
+    accepted_total: int
+    rejected_total: int
+
+
+class QuotePricePoint(BaseModel):
+    year_month: str
+    average_amount: int
+    average_charge: int
+    count: int
+
+
+class NotationIssue(BaseModel):
+    kind: str
+    name: str
+    count: int
+
+
+class QuoteOriginPoint(BaseModel):
+    period: str
+    origin: str
+    count: int
+    total: int
+
+
+class AnalyticsResponse(BaseModel):
+    sales_trend: list[SalesTrendPoint]
+    top_customers: list[TopCustomerPoint]
+    product_share: list[ProductSharePoint]
+    giyatech_items: list[ProductSharePoint]
+    backlog_by_customer: list[BacklogCustomerPoint]
+    quote_monthly: list[QuoteMonthlyPoint]
+    gantt: list[GanttPoint]
+    notation_issues: list[NotationIssue]
+    order_scale: list[OrderScalePoint]
+    sales_by_year_customer: list[SalesYearCustomerPoint]
+    customer_trends: list[CustomerTrendSeries]
+    forecast_by_customer: list[ForecastCustomerPoint]
+    quote_by_year_judgment: list[QuoteJudgmentPoint]
+    quote_by_machine: list[QuoteMachinePoint]
+    quote_by_software: list[QuoteSoftwarePoint]
+    quote_judgment_share: list[QuoteJudgmentSharePoint]
+    quote_l_monthly: list[QuoteMonthlyStatusPoint]
+    quote_l_price_trend: list[QuotePricePoint]
+    quote_origin_monthly: list[QuoteOriginPoint]
+    quote_origin_yearly: list[QuoteOriginPoint]
+    sales_origin_monthly: list[QuoteOriginPoint]
+    sales_origin_yearly: list[QuoteOriginPoint]
+    totals: dict[str, int]
+
+
+class SalesRecordCreate(BaseModel):
+    customer_name: str = Field(min_length=1, max_length=200)
+    item_name: str = Field(min_length=1, max_length=500)
+    sales_month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    completion_date: date | None = None
+    quantity: int = Field(default=1, ge=1)
+    unit: str = Field(default="個", max_length=20)
+    unit_price: int = 0
+    total: int | None = None
+    process_type: str | None = "加工"
+    customer_order_no: str | None = None
+    notes: str | None = None
+
+
+class SalesRecordUpdate(BaseModel):
+    customer_name: str | None = Field(default=None, min_length=1, max_length=200)
+    item_name: str | None = Field(default=None, min_length=1, max_length=500)
+    sales_month: str | None = Field(default=None, pattern=r"\d{4}-\d{2}$")
+    completion_date: date | None = None
+    quantity: int | None = Field(default=None, ge=1)
+    unit: str | None = Field(default=None, max_length=20)
+    unit_price: int | None = None
+    total: int | None = None
+    process_type: str | None = None
+    customer_order_no: str | None = None
+    notes: str | None = None
+
+
+class SalesRecordRead(BaseModel):
+    id: int
+    source_name: str | None
+    check_flag: str | None
+    customer_code: str | None
+    customer_name: str | None
+    sales_month: str | None
+    completion_date: date | None
+    item_name: str | None
+    quantity: int
+    unit: str = "個"
+    unit_price: int
+    total: int
+    applied: str | None
+    notes: str | None
+    customer_order_no: str | None = None
+    process_type: str | None
+    setup_hours: float | None
+    work_hours: float | None
+    actual: float | None
+    balance: float | None
+    claw_3_4: str | None
+    claw_3_5: str | None
+    closing_day: str | None
+    delivery_line_id: int | None = None
+    invoice_id: int | None = None
+    is_invoiced: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SalesPage(BaseModel):
+    total: int
+    total_amount: int
+    page: int
+    page_size: int
+    items: list[SalesRecordRead]
+    monthly_totals: list[SalesTrendPoint] = []

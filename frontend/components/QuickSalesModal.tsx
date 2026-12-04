@@ -1,0 +1,330 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import Modal from "@/components/Modal";
+import { apiJson } from "@/lib/api";
+import { customerDisplayName, today } from "@/lib/format";
+import type { Customer, Item, SalesRecord } from "@/lib/types";
+
+function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export default function QuickSalesModal({
+  open,
+  customers,
+  items,
+  record = null,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  customers: Customer[];
+  items: Item[];
+  record?: SalesRecord | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [customerId, setCustomerId] = useState(0);
+  const [itemName, setItemName] = useState("");
+  const [newItemMode, setNewItemMode] = useState(false);
+  const [salesMonth, setSalesMonth] = useState(currentMonth());
+  const [completionDate, setCompletionDate] = useState(today());
+  const [quantity, setQuantity] = useState(1);
+  const [unit, setUnit] = useState("個");
+  const [unitPrice, setUnitPrice] = useState(0);
+  const [processType, setProcessType] = useState("加工");
+  const [customerOrderNo, setCustomerOrderNo] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    if (record) {
+      const customer = customers.find(
+        (item) =>
+          (record.customer_code && item.code === record.customer_code) ||
+          item.name === record.customer_name ||
+          item.display_name === record.customer_name,
+      );
+      setCustomerId(customer?.id ?? 0);
+      setItemName(record.item_name || "");
+      setNewItemMode(false);
+      setSalesMonth(record.sales_month || currentMonth());
+      setCompletionDate(record.completion_date || "");
+      setQuantity(record.quantity || 1);
+      setUnit(record.unit || "個");
+      setUnitPrice(record.unit_price || 0);
+      setProcessType(record.process_type || "加工");
+      setCustomerOrderNo(record.customer_order_no || "");
+      setNotes(record.notes || "");
+      setError("");
+      return;
+    }
+    setCustomerId(0);
+    setItemName("");
+    setNewItemMode(false);
+    setSalesMonth(currentMonth());
+    setCompletionDate(today());
+    setQuantity(1);
+    setUnit("個");
+    setUnitPrice(0);
+    setProcessType("加工");
+    setCustomerOrderNo("");
+    setNotes("");
+    setError("");
+  }, [open, customers, record]);
+
+  const total = Number(quantity) * Number(unitPrice);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const customer = customers.find((item) => item.id === customerId);
+    if (!customer) {
+      setError("顧客を選択してください。");
+      return;
+    }
+    if (!itemName.trim()) {
+      setError("品名・案件名を入力してください。");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      let finalItemName = itemName.trim();
+      if (newItemMode) {
+        const created = await apiJson<Item>("/items", "POST", {
+          customer_id: customer.id,
+          name: finalItemName,
+          unit,
+          unit_price: Number(unitPrice),
+        });
+        finalItemName = created.name;
+      }
+      const payload = {
+        customer_name: customerDisplayName(customer),
+        item_name: finalItemName,
+        sales_month: salesMonth,
+        completion_date: completionDate || null,
+        quantity: Number(quantity),
+        unit,
+        unit_price: Number(unitPrice),
+        process_type: processType,
+        customer_order_no: customerOrderNo.trim() || null,
+        notes: notes.trim() || null,
+      };
+      if (record) {
+        await apiJson<SalesRecord>(`/analytics/sales/record/${record.id}`, "PUT", payload);
+      } else {
+        await apiJson<SalesRecord>("/analytics/sales", "POST", payload);
+      }
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      wide
+      title={record ? "納品を編集" : "納品を追加"}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-secondary" type="button" onClick={onClose}>
+            キャンセル
+          </button>
+          <button className="btn btn-primary" type="submit" form="quick-sales-form" disabled={saving}>
+            {saving ? "保存中..." : record ? "更新する" : "保存する"}
+          </button>
+        </>
+      }
+    >
+      <form id="quick-sales-form" onSubmit={save}>
+        {error ? <div className="alert alert-error">{error}</div> : null}
+        <div className="alert alert-info" style={{ marginBottom: 14 }}>
+          受注の「納品」からは自動で納品台帳に転記されます。同じ内容を手入力しないでください。
+        </div>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="quick-customer">顧客 *</label>
+            <select
+              id="quick-customer"
+              value={customerId}
+              onChange={(event) => setCustomerId(Number(event.target.value))}
+              required
+            >
+              <option value={0} disabled>
+                顧客を選択してください
+              </option>
+              {customers.map((customer) => (
+                <option
+                  key={customer.id}
+                  value={customer.id}
+                  disabled={!customer.is_active}
+                >
+                  {customer.code} — {customer.name}
+                  {customer.is_active ? "" : "（無効）"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="quick-month">売上月 *</label>
+            <input
+              id="quick-month"
+              type="month"
+              value={salesMonth}
+              onChange={(event) => setSalesMonth(event.target.value)}
+              required
+            />
+          </div>
+          <div className="field full">
+            <label htmlFor="quick-item">品名・案件名 *</label>
+<select
+              id="quick-item"
+              value={newItemMode ? "__new__" : itemName}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === "__new__") {
+                  setNewItemMode(true);
+                  setItemName("");
+                  return;
+                }
+                setNewItemMode(false);
+                setItemName(value);
+                const matched = items.find(
+                  (item) =>
+                    item.name === value ||
+                    (item.display_name || "")
+                      .split("|")
+                      .map((part) => part.trim())
+                      .includes(value),
+                );
+                if (matched && unitPrice === 0) setUnitPrice(matched.unit_price);
+                if (["測定", "計測", "スキャン"].some((word) => value.includes(word))) {
+                  setProcessType("計測");
+                }
+              }}
+              required
+            >
+              <option value="">品名を選択</option>
+              <option value="__new__">＋新しい品名を登録</option>
+              {items
+                .slice()
+                .sort(
+                  (a, b) =>
+                    (b.order_count ?? 0) - (a.order_count ?? 0) ||
+                    a.name.localeCompare(b.name, "ja"),
+                )
+                .flatMap((item) => {
+                  const variants = (item.display_name || "")
+                    .split("|")
+                    .map((part) => part.trim())
+                    .filter(Boolean);
+                  const names = variants.length > 0 ? variants : [item.name];
+                  return names.map((name) => (
+                    <option key={`${item.id}-${name}`} value={name}>
+                      {name}
+                    </option>
+                  ));
+                })}
+              {itemName && !items.some((item) => item.name === itemName) ? (
+                <option value={itemName}>{itemName}</option>
+              ) : null}
+            </select>
+            {newItemMode ? (
+              <input
+                id="quick-new-item"
+                value={itemName}
+                onChange={(event) => setItemName(event.target.value)}
+                placeholder="新しい品名を入力"
+                required
+              />
+            ) : null}
+            <span className="hint">品名マスタから選択してください。</span>
+          </div>
+          <div className="field">
+            <label htmlFor="quick-quantity">数量 *</label>
+            <input
+              id="quick-quantity"
+              type="number"
+              min={1}
+              value={quantity}
+              onChange={(event) => setQuantity(Number(event.target.value))}
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="quick-unit">単位</label>
+            <select id="quick-unit" value={unit} onChange={(event) => setUnit(event.target.value)}>
+              <option value="個">個</option>
+              <option value="式">式</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="quick-price">単価（円）</label>
+            <input
+              id="quick-price"
+              type="number"
+              min={0}
+              value={unitPrice}
+              onChange={(event) => setUnitPrice(Number(event.target.value))}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="quick-process">加工/計測</label>
+            <select
+              id="quick-process"
+              value={processType}
+              onChange={(event) => setProcessType(event.target.value)}
+            >
+              <option value="加工">加工</option>
+              <option value="計測">計測</option>
+              <option value="測定">測定</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="quick-completion">納品日</label>
+            <input
+              id="quick-completion"
+              type="date"
+              value={completionDate}
+              onChange={(event) => setCompletionDate(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="quick-order-no">注番</label>
+            <input
+              id="quick-order-no"
+              type="text"
+              value={customerOrderNo}
+              onChange={(event) => setCustomerOrderNo(event.target.value)}
+              placeholder="例：IM921-32"
+            />
+            <span className="hint">客先の注番です。請求書の伝票№に転記されます。</span>
+          </div>
+          <div className="field full">
+            <label htmlFor="quick-notes">備考（覚書）</label>
+            <textarea
+              id="quick-notes"
+              rows={2}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </div>
+        </div>
+        <div className="total-row">
+          <span className="total-label">合計</span>
+          <span className="total-value">¥{total.toLocaleString("ja-JP")}</span>
+        </div>
+      </form>
+    </Modal>
+  );
+}

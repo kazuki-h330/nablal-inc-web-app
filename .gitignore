@@ -1,0 +1,15 @@
+.venv/
+node_modules/
+.next/
+out/
+__pycache__/
+*.pyc
+*.db
+.env
+cookies.txt
+webcookies.txt
+realcookies.txt
+import_out.txt
+*_real.json
+*.pem
+*.key
