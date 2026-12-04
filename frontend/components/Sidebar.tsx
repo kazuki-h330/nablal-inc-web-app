@@ -42,7 +42,7 @@ export default function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">
-        <img src="/nablal-logo-white.png" alt="Nablal inc." width={160} height={28} />
+        <img src="/nablal-logo.png" alt="Nablal inc." width={160} height={28} />
       </div>
       <div className="sidebar-label">メニュー</div>
 
