@@ -3321,29 +3321,19 @@ td.cell-wrap {
   white-space: nowrap;
 }
 
-.orders-table,
-.sales-table,
-.invoices-table {
-  min-width: 120%;
-  white-space: nowrap;
-}
-
-.orders-table th,
-.orders-table td,
-.sales-table th,
-.sales-table td,
-.invoices-table th,
-.invoices-table td {
-  white-space: nowrap;
-  overflow: visible;
-}
-
-.orders-table td.cell-wrap,
-.sales-table td.cell-wrap {
-  white-space: normal;
-  word-break: break-word;
-  min-width: 120px;
-}
+.sales-table th:nth-child(1) { width: 3%; }
+.sales-table th:nth-child(2) { width: 6%; }
+.sales-table th:nth-child(3) { width: 7%; }
+.sales-table th:nth-child(4) { width: 11%; }
+.sales-table th:nth-child(5) { width: 11%; }
+.sales-table th:nth-child(6) { width: 4%; }
+.sales-table th:nth-child(7) { width: 6%; }
+.sales-table th:nth-child(8) { width: 7%; }
+.sales-table th:nth-child(9) { width: 5%; }
+.sales-table th:nth-child(10) { width: 7%; }
+.sales-table th:nth-child(11) { width: 5%; }
+.sales-table th:nth-child(12) { width: 5%; }
+.sales-table th:nth-child(13) { width: 23%; }
 
 .quotes-table { table-layout: fixed; width: 100%; }
 .quotes-table th, .quotes-table td { overflow: hidden; text-overflow: ellipsis; }
@@ -3357,11 +3347,143 @@ td.cell-wrap {
 .quotes-table th:nth-child(8) { width: 18%; }
 .quotes-table td.cell-wrap { overflow: visible; text-overflow: clip; white-space: normal; word-break: break-word; }
 
+.orders-table th:nth-child(1) { width: 3%; }
+.orders-table th:nth-child(2) { width: 10%; }
+.orders-table th:nth-child(3) { width: 11%; }
+.orders-table th:nth-child(4) { width: 13%; }
+.orders-table th:nth-child(5) { width: 8%; }
+.orders-table th:nth-child(6) { width: 8%; }
+.orders-table th:nth-child(7) { width: 4%; }
+.orders-table th:nth-child(8) { width: 6%; }
+.orders-table th:nth-child(9) { width: 3%; }
+.orders-table th:nth-child(10) { width: 6%; }
+.orders-table th:nth-child(11) { width: 7%; }
+.orders-table th:nth-child(12) { width: 21%; }
+
+
+@media (max-width: 1500px) {
+  .ledger-table {
+    table-layout: fixed;
+    font-size: 12px;
+  }
+
+  .ledger-table th,
+  .ledger-table td {
+    padding: 9px 7px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ledger-table td:has(> .table-actions) {
+    overflow: visible;
+    white-space: nowrap;
+  }
+
+  .ledger-table .btn-sm {
+    padding: 5px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .ledger-table .table-actions {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .sales-table th:nth-child(2),
+  .sales-table td:nth-child(2),
+  .sales-table th:nth-child(9),
+  .sales-table td:nth-child(9),
+  .sales-table th:nth-child(11),
+  .sales-table td:nth-child(11) {
+    display: none;
+  }
+
+  .sales-table th:nth-child(1) { width: 3%; }
+  .sales-table th:nth-child(3) { width: 9%; }
+  .sales-table th:nth-child(4) { width: 13%; }
+  .sales-table th:nth-child(5) { width: 20%; }
+  .sales-table th:nth-child(6) { width: 5%; }
+  .sales-table th:nth-child(7) { width: 7%; }
+  .sales-table th:nth-child(8) { width: 9%; }
+  .sales-table th:nth-child(10) { width: 10%; }
+  .sales-table th:nth-child(12) { width: 5%; }
+  .sales-table th:nth-child(13) { width: 19%; }
+
+  .orders-table th:nth-child(7),
+  .orders-table td:nth-child(7),
+  .orders-table th:nth-child(9),
+  .orders-table td:nth-child(9) {
+    display: none;
+  }
+
+  .orders-table th:nth-child(1) { width: 3%; }
+  .orders-table th:nth-child(2) { width: 11%; }
+  .orders-table th:nth-child(3) { width: 13%; }
+  .orders-table th:nth-child(4) { width: 14%; }
+  .orders-table th:nth-child(5) { width: 8%; }
+  .orders-table th:nth-child(6) { width: 8%; }
+  .orders-table th:nth-child(8) { width: 7%; }
+  .orders-table th:nth-child(10) { width: 7%; }
+  .orders-table th:nth-child(11) { width: 8%; }
+  .orders-table th:nth-child(12) { width: 21%; }
+}
+
+.invoices-table { table-layout: fixed; width: 100%; }
+.invoices-table th, .invoices-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invoices-table th:last-child, .invoices-table td:last-child { overflow: visible; white-space: nowrap; }
+.invoices-table th:nth-child(1) { width: 4%; }
+.invoices-table th:nth-child(2) { width: 12%; }
+.invoices-table th:nth-child(3) { width: 15%; }
+.invoices-table th:nth-child(4) { width: 20%; }
+.invoices-table th:nth-child(5) { width: 10%; }
+.invoices-table th:nth-child(6) { width: 12%; }
+.invoices-table th:nth-child(7) { width: 8%; }
+.invoices-table th:nth-child(8) { width: 19%; }
+
 @media (max-width: 1250px) {
   .items-table th,
-  .items-table td {
+  .items-table td,
+  .invoices-table th,
+  .invoices-table td {
     padding: 8px 7px;
   }
+}
+
+@media (max-width: 1250px) {
+  .ledger-table {
+    font-size: 11px;
+  }
+
+  .ledger-table .btn-sm {
+    padding: 4px 5px;
+  }
+
+  .sales-table th:nth-child(1) { width: 3%; }
+  .sales-table th:nth-child(3) { width: 8%; }
+  .sales-table th:nth-child(4) { width: 12%; }
+  .sales-table th:nth-child(5) { width: 18%; }
+  .sales-table th:nth-child(6) { width: 5%; }
+  .sales-table th:nth-child(7) { width: 7%; }
+  .sales-table th:nth-child(8) { width: 8%; }
+  .sales-table th:nth-child(10) { width: 11%; }
+  .sales-table th:nth-child(12) { width: 5%; }
+  .sales-table th:nth-child(13) { width: 23%; }
+
+  .orders-table th:nth-child(7),
+  .orders-table td:nth-child(7),
+  .orders-table th:nth-child(9),
+  .orders-table td:nth-child(9) {
+    display: none;
+  }
+
+  .orders-table th:nth-child(3) { width: 14%; }
+  .orders-table th:nth-child(4) { width: 20%; }
+  .orders-table th:nth-child(8) { width: 7%; }
+  .orders-table th:nth-child(10) { width: 7%; }
+  .orders-table th:nth-child(11) { width: 7%; }
+  .orders-table th:nth-child(12) { width: 21%; }
 }
 
 @media (max-width: 700px) {
@@ -3415,11 +3537,11 @@ td.cell-wrap {
   }
 
   .orders-table {
-    min-width: 1100px;
+    min-width: 900px;
   }
 
   .sales-table {
-    min-width: 1100px;
+    min-width: 900px;
   }
 
   .quotes-table {
@@ -3427,7 +3549,7 @@ td.cell-wrap {
   }
 
   .invoices-table {
-    min-width: 900px;
+    min-width: 700px;
   }
 
   .items-table {
