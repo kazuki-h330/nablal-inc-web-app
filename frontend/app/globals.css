@@ -373,8 +373,10 @@ textarea {
 }
 
 .table-wrap {
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: visible;
   border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -2000,6 +2002,10 @@ tbody tr:hover {
   margin-bottom: 18px;
 }
 
+.search-bar > .btn {
+  flex-shrink: 0;
+}
+
 .search-bar input,
 .search-bar select {
   padding: 9px 12px;
@@ -2846,9 +2852,21 @@ tbody tr:hover {
 }
 
 @media (max-width: 900px) {
-  .table-wrap {
-    overflow-x: auto;
-    overflow-y: visible;
+  .search-bar input {
+    min-width: 160px;
+  }
+
+  .search-bar select {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .search-bar .toolbar-label {
+    display: none;
+  }
+
+  .search-bar .checkbox-inline {
+    font-size: 12px;
   }
 }
 
@@ -3395,6 +3413,17 @@ td.cell-wrap {
   .orders-table th:nth-child(12) { width: 12%; }
 }
 
+.invoices-table { table-layout: fixed; width: 100%; }
+.invoices-table th, .invoices-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invoices-table th:nth-child(1) { width: 4%; }
+.invoices-table th:nth-child(2) { width: 12%; }
+.invoices-table th:nth-child(3) { width: 16%; }
+.invoices-table th:nth-child(4) { width: 22%; }
+.invoices-table th:nth-child(5) { width: 10%; }
+.invoices-table th:nth-child(6) { width: 12%; }
+.invoices-table th:nth-child(7) { width: 8%; }
+.invoices-table th:nth-child(8) { width: 16%; }
+
 @media (max-width: 1250px) {
   .items-table th,
   .items-table td,
@@ -3439,4 +3468,73 @@ td.cell-wrap {
   .orders-table th:nth-child(12) { width: 14%; }
 }
 
+@media (max-width: 700px) {
+  .search-bar {
+    gap: 6px;
+  }
 
+  .search-bar input {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .search-bar select {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 0;
+  }
+
+  .search-bar > .btn {
+    flex: 1 1 calc(50% - 3px);
+  }
+
+  .table-actions {
+    gap: 3px;
+  }
+
+  .table-actions .btn-sm {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+
+  .btn {
+    min-height: 36px;
+  }
+
+  .btn-sm {
+    min-height: 32px;
+  }
+
+  .page-header > div:last-child {
+    width: 100%;
+  }
+
+  .page-header .btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 900px) {
+  .ledger-table {
+    min-width: 800px;
+  }
+
+  .orders-table {
+    min-width: 900px;
+  }
+
+  .sales-table {
+    min-width: 900px;
+  }
+
+  .quotes-table {
+    min-width: 800px;
+  }
+
+  .invoices-table {
+    min-width: 700px;
+  }
+
+  .items-table {
+    min-width: 750px;
+  }
+}

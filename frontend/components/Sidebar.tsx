@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -43,7 +42,7 @@ export default function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">
-        <Image src="/nablal-logo-white.png" alt="Nablal inc." width={160} height={28} priority />
+        <img src="/nablal-logo-white.png" alt="Nablal inc." width={160} height={28} />
       </div>
       <div className="sidebar-label">メニュー</div>
 

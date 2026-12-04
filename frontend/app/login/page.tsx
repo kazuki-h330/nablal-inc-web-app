@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -33,7 +32,7 @@ export default function LoginPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-logo">
-          <Image src="/nablal-logo.png" alt="Nablal inc." width={220} height={38} priority />
+          <img src="/nablal-logo.png" alt="Nablal inc." width={220} height={38} />
         </div>
         <h1 className="login-title">ログイン</h1>
         <p className="login-sub">Phase1 管理システム</p>
