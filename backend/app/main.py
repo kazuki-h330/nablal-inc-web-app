@@ -23,6 +23,7 @@ from .routers import (
     items,
     monthly,
     orders,
+    price_list,
     quotes,
 )
 from .seed import seed
@@ -71,6 +72,7 @@ app.include_router(invoices.router, prefix="/api")
 app.include_router(monthly.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
 app.include_router(imports.router, prefix="/api")
+app.include_router(price_list.router, prefix="/api")
 
 
 @app.get("/api/health")

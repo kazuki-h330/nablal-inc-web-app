@@ -652,6 +652,77 @@ class AnalyticsResponse(BaseModel):
     totals: dict[str, int]
 
 
+class ItemSpecCreate(BaseModel):
+    item_name: str = Field(min_length=1, max_length=500)
+    customer_name: str | None = None
+    drawing_no: str | None = None
+    outer_diameter: float | None = None
+    inner_diameter: float | None = None
+    total_length: float | None = None
+    rim_thickness: float | None = None
+    weight_kg: float | None = None
+    material: str | None = None
+    heat_treatment: str | None = None
+    raw_material: str | None = None
+    notes: str | None = None
+
+
+class ItemSpecUpdate(BaseModel):
+    item_name: str | None = Field(default=None, max_length=500)
+    customer_name: str | None = None
+    drawing_no: str | None = None
+    outer_diameter: float | None = None
+    inner_diameter: float | None = None
+    total_length: float | None = None
+    rim_thickness: float | None = None
+    weight_kg: float | None = None
+    material: str | None = None
+    heat_treatment: str | None = None
+    raw_material: str | None = None
+    notes: str | None = None
+
+
+class ItemSpecRead(BaseModel):
+    id: int
+    item_name: str
+    customer_name: str | None
+    drawing_no: str | None
+    outer_diameter: float | None
+    inner_diameter: float | None
+    total_length: float | None
+    rim_thickness: float | None
+    weight_kg: float | None
+    material: str | None
+    heat_treatment: str | None
+    raw_material: str | None
+    notes: str | None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PriceListRow(BaseModel):
+    item_name: str
+    drawing_no: str | None = None
+    quantity: int
+    unit_price: int
+    last_delivery_date: date | None = None
+    delivery_count: int = 0
+    outer_diameter: float | None = None
+    inner_diameter: float | None = None
+    total_length: float | None = None
+    rim_thickness: float | None = None
+    weight_kg: float | None = None
+    material: str | None = None
+    heat_treatment: str | None = None
+    notes: str | None = None
+
+
+class PriceListResponse(BaseModel):
+    customer_name: str
+    rows: list[PriceListRow]
+
+
 class SalesRecordCreate(BaseModel):
     customer_name: str = Field(min_length=1, max_length=200)
     item_name: str = Field(min_length=1, max_length=500)

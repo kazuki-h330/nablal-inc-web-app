@@ -361,6 +361,25 @@ class InvoiceLine(Base):
     invoice: Mapped[Invoice] = relationship(back_populates="lines")
 
 
+class ItemSpec(Base):
+    __tablename__ = "item_specs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_name: Mapped[str] = mapped_column(String(500), index=True)
+    customer_name: Mapped[str | None] = mapped_column(String(200), nullable=True, index=True)
+    drawing_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    outer_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    inner_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    total_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rim_thickness: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    material: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    heat_treatment: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    raw_material: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class MonthlyRecord(Base):
     __tablename__ = "monthly_records"
     __table_args__ = (UniqueConstraint("year_month", "kind", name="uq_monthly_year_kind"),)

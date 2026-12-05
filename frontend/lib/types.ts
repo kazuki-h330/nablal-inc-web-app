@@ -391,6 +391,28 @@ export type Analytics = {
   totals: Record<string, number>;
 };
 
+export type PriceListRow = {
+  item_name: string;
+  drawing_no: string | null;
+  quantity: number;
+  unit_price: number;
+  last_delivery_date: string | null;
+  delivery_count: number;
+  outer_diameter: number | null;
+  inner_diameter: number | null;
+  total_length: number | null;
+  rim_thickness: number | null;
+  weight_kg: number | null;
+  material: string | null;
+  heat_treatment: string | null;
+  notes: string | null;
+};
+
+export type PriceListResponse = {
+  customer_name: string;
+  rows: PriceListRow[];
+};
+
 export type SalesRecord = {
   id: number;
   source_name: string | null;

@@ -3565,4 +3565,27 @@ td.cell-wrap {
   .items-table {
     min-width: 750px;
   }
+
+  .price-list-table {
+    min-width: 1100px;
+  }
 }
+
+.price-list-table { table-layout: fixed; width: 100%; }
+.price-list-table th, .price-list-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.price-list-table th { overflow: visible; }
+.price-list-table th:nth-child(1) { width: 3%; }
+.price-list-table th:nth-child(2) { width: 14%; }
+.price-list-table th:nth-child(3) { width: 9%; }
+.price-list-table th:nth-child(4) { width: 5%; }
+.price-list-table th:nth-child(5) { width: 8%; }
+.price-list-table th:nth-child(6) { width: 4%; }
+.price-list-table th:nth-child(7) { width: 9%; }
+.price-list-table th:nth-child(8) { width: 6%; }
+.price-list-table th:nth-child(9) { width: 6%; }
+.price-list-table th:nth-child(10) { width: 5%; }
+.price-list-table th:nth-child(11) { width: 5%; }
+.price-list-table th:nth-child(12) { width: 6%; }
+.price-list-table th:nth-child(13) { width: 8%; }
+.price-list-table th:nth-child(14) { width: 6%; }
+.price-list-table td.cell-wrap { overflow: visible; text-overflow: clip; white-space: normal; word-break: break-word; }
