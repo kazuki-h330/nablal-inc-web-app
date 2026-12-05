@@ -11,8 +11,8 @@ const notoSansJP = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: "Phase1 管理システム",
-  description: "顧客・品名・見積・受注を管理する業務システム",
+  title: "内部業務システム",
+  description: "見積・受注・納品・請求書・売上管理・データ分析",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

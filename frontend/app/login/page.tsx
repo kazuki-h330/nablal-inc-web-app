@@ -33,9 +33,9 @@ export default function LoginPage() {
       <div className="login-left">
         <div className="login-left-content">
           <img src="/nablal-logo-white.png" alt="Nablal inc." width={200} height={34} className="login-brand-logo" />
-          <h2 className="login-brand-title">Phase1 管理システム</h2>
+          <h2 className="login-brand-title">内部業務システム</h2>
           <p className="login-brand-desc">
-            受注・納品・請求・分析を一元管理。
+            見積・受注・納品・請求書・売上管理・データ分析を一元管理。
             <br />
             業務の効率化と経営判断をサポートします。
           </p>
