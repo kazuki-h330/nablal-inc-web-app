@@ -3,12 +3,12 @@
 import { useState } from "react";
 
 import ChartTooltip, { tooltipFromEvent, type ChartTooltipState } from "@/components/ChartTooltip";
-import { sen, yen } from "@/lib/format";
+import { senyen, yen } from "@/lib/format";
 import type { SalesTrendPoint } from "@/lib/types";
 import { useChartWidth } from "@/lib/useChartWidth";
 
 function compactYen(value: number): string {
-  return sen(value);
+  return senyen(value);
 }
 
 export default function SalesTrendChart({ data }: { data: SalesTrendPoint[] }) {
@@ -88,7 +88,7 @@ export default function SalesTrendChart({ data }: { data: SalesTrendPoint[] }) {
                   stroke="#e2d9cc"
                   strokeWidth="1"
                 />
-                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="12" fill="#7c7468">
+                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="15" fill="#7c7468">
                   {compactYen(value)}
                 </text>
               </g>

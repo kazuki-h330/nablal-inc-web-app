@@ -5,11 +5,10 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
 
-_db_url = settings.effective_database_url
-connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
+connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
 
 engine = create_engine(
-    _db_url,
+    settings.database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
 )

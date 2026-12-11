@@ -2,20 +2,22 @@ export function yen(value: number): string {
   return `¥${value.toLocaleString("ja-JP")}`;
 }
 
+const itemNameCollator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
+
+export function compareItemNames(a: string, b: string): number {
+  const aLatin = /^[0-9A-Za-z]/.test(a.trim());
+  const bLatin = /^[0-9A-Za-z]/.test(b.trim());
+  if (aLatin !== bLatin) return aLatin ? -1 : 1;
+  return itemNameCollator.compare(a, b);
+}
 
 export function manen(value: number): string {
   return `${Math.round(value / 10000).toLocaleString("ja-JP")}万円`;
 }
 
-
 export function senyen(value: number): string {
   return `${Math.round(value / 1000).toLocaleString("ja-JP")}千円`;
 }
-
-export function sen(value: number): string {
-  return Math.round(value / 1000).toLocaleString("ja-JP");
-}
-
 
 export function estimatedNoteLines(text: string, charsPerLine = 52): number {
   if (!text.trim()) return 0;
@@ -53,7 +55,6 @@ const CORPORATE_AFFIXES = [
   "（有）",
   "(有)",
 ];
-
 
 export function shortCustomerName(name: string | null | undefined): string {
   let value = (name ?? "").trim();

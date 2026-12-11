@@ -98,7 +98,7 @@ export default function LineChart({
                   stroke="#e2d9cc"
                   strokeWidth="1"
                 />
-                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="12" fill="#7c7468">
+                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="14" fill="#7c7468">
                   {formatValue(value)}
                 </text>
               </g>
@@ -148,7 +148,7 @@ export default function LineChart({
           {points.map((point, index) => {
             if (index % labelStep !== 0) return null;
             return (
-              <text key={point.label} x={x(index)} y={height - 12} textAnchor="middle" fontSize="11" fill="#7c7468">
+              <text key={point.label} x={x(index)} y={height - 12} textAnchor="middle" fontSize="14" fill="#7c7468">
                 {point.label}
               </text>
             );

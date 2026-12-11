@@ -8,7 +8,7 @@ import HorizontalStackedBarChart from "@/components/HorizontalStackedBarChart";
 import StackedBarChart from "@/components/StackedBarChart";
 import { apiFetch } from "@/lib/api";
 import { customerColor } from "@/lib/customerColors";
-import { sen, yen } from "@/lib/format";
+import { senyen, yen } from "@/lib/format";
 import type { SalesFiscalResponse } from "@/lib/types";
 
 const MONTH_COLORS = [
@@ -27,7 +27,7 @@ const MONTH_COLORS = [
 ];
 
 function compactYen(value: number): string {
-  return sen(value);
+  return senyen(value);
 }
 
 export default function SalesFiscalCharts({
@@ -148,15 +148,16 @@ export default function SalesFiscalCharts({
 
       <div className="card">
         <div className="card-body">
-          <h2 className="report-title">月別売上高（千円）</h2>
+          <h2 className="report-title">月別売上高</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
-            {fiscalYear}年度の月別売上を客先別に積み上げています。
+            {fiscalYear}年度の月別売上を客先別に積み上げています（千円）。
           </p>
           <StackedBarChart
             series={customerSeries}
             rows={monthlyRows}
             formatValue={compactYen}
             formatExact={yen}
+            barValueFormat={(value) => Math.round(value / 1000).toLocaleString("ja-JP")}
             height={300}
             ariaLabel="月別売上高"
             showTotals
@@ -167,7 +168,7 @@ export default function SalesFiscalCharts({
 
       <div className="card">
         <div className="card-body">
-          <h2 className="report-title">客先別売上高（千円）</h2>
+          <h2 className="report-title">客先別売上高</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
             {fiscalYear}年度の客先別売上を月別に積み上げています。
           </p>
@@ -184,7 +185,7 @@ export default function SalesFiscalCharts({
 
       <div className="card">
         <div className="card-body">
-          <h2 className="report-title">顧客別売上推移（千円）</h2>
+          <h2 className="report-title">顧客別売上推移</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
             {fiscalYear}年度の主要顧客の月別推移です。
           </p>

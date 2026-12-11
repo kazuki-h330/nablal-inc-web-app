@@ -20,6 +20,7 @@ type StackedBarChartProps = {
   rows: StackedRow[];
   formatValue?: (value: number) => string;
   formatExact?: (value: number) => string;
+  barValueFormat?: (value: number) => string;
   height?: number;
   ariaLabel?: string;
   lineLabel?: string;
@@ -43,6 +44,7 @@ export default function StackedBarChart({
   rows,
   formatValue = compact,
   formatExact = (value) => value.toLocaleString("ja-JP"),
+  barValueFormat,
   height = 300,
   ariaLabel = "積み上げ棒グラフ",
   lineLabel,
@@ -130,7 +132,7 @@ export default function StackedBarChart({
                   stroke="#e2d9cc"
                   strokeWidth="1"
                 />
-                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="12" fill="#7c7468">
+                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fontSize="15" fill="#7c7468">
                   {formatValue(value)}
                 </text>
               </g>
@@ -143,7 +145,7 @@ export default function StackedBarChart({
             let accumulated = 0;
             const labelStep = Math.max(
               1,
-              Math.ceil(rows.length / Math.max(3, Math.floor(plotWidth / 32))),
+              Math.ceil(rows.length / Math.max(3, Math.floor(plotWidth / 40))),
             );
             return (
               <g key={row.label}>
@@ -187,7 +189,7 @@ export default function StackedBarChart({
                     fontWeight="600"
                     fill="#2f2a24"
                   >
-                    {formatValue(rowTotal)}
+                    {(barValueFormat ?? formatValue)(rowTotal)}
                   </text>
                 ) : null}
                 {rowIndex % labelStep === 0 ? (
@@ -195,7 +197,7 @@ export default function StackedBarChart({
                     x={center}
                     y={xLabelAngle ? height - 24 : height - 16}
                     textAnchor={xLabelAngle ? "end" : "middle"}
-                    fontSize="11"
+                    fontSize="14"
                     fill="#7c7468"
                     transform={
                       xLabelAngle ? `rotate(${xLabelAngle} ${center} ${height - 24})` : undefined

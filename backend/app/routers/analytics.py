@@ -15,6 +15,7 @@ from ..order_numbers import split_customer_order_no
 from ..schemas import (
     AnalyticsResponse,
     BacklogCustomerPoint,
+    CustomerItemPoint,
     CustomerTrendSeries,
     ForecastCustomerPoint,
     GanttPoint,
@@ -607,6 +608,80 @@ def create_sales(payload: SalesRecordCreate, db: Session = Depends(get_db)) -> S
     db.commit()
     db.refresh(record)
     return record
+
+
+@router.get("/customer-items", response_model=list[CustomerItemPoint])
+def customer_items(
+    customer: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[CustomerItemPoint]:
+    query = db.query(SalesRecord).filter(
+        SalesRecord.customer_name.isnot(None), SalesRecord.item_name.isnot(None)
+    )
+    if customer and customer.strip():
+        matched = (
+            db.query(Customer)
+            .filter(or_(Customer.name == customer, Customer.display_name == customer))
+            .first()
+        )
+        names = customer_name_keys(matched) if matched else {customer.strip()}
+        query = query.filter(SalesRecord.customer_name.in_(names))
+    records = query.order_by(SalesRecord.completion_date.asc(), SalesRecord.id.asc()).all()
+    item_by_name: dict[str, Item] = {}
+    for item in db.query(Item).all():
+        for name in [item.name, *str(item.display_name or "").split("|")]:
+            key = (name or "").strip()
+            if key:
+                item_by_name[key] = item
+
+    totals: dict[tuple[str, str, int], dict] = {}
+    for record in records:
+        customer_name = record.customer_name or ""
+        item_name = record.item_name or ""
+        unit_price = record.unit_price or 0
+        key = (customer_name, item_name, unit_price)
+        item = item_by_name.get(item_name)
+        entry = totals.setdefault(
+            key,
+            {
+                "quantity": 0,
+                "total": 0,
+                "count": 0,
+                "unit_price": unit_price,
+                "last_date": None,
+                "item": item,
+            },
+        )
+        entry["quantity"] += record.quantity or 0
+        entry["total"] += record.total or 0
+        entry["count"] += 1
+        entry["last_date"] = record.completion_date or entry["last_date"]
+        if entry["item"] is None and item is not None:
+            entry["item"] = item
+
+    rows = [
+        CustomerItemPoint(
+            customer_name=customer_name,
+            item_name=item_name,
+            item_id=entry["item"].id if entry["item"] else None,
+            quantity=entry["quantity"],
+            unit_price=entry["unit_price"],
+            total=entry["total"],
+            count=entry["count"],
+            last_date=entry["last_date"],
+            outer_diameter=entry["item"].outer_diameter if entry["item"] else None,
+            inner_diameter=entry["item"].inner_diameter if entry["item"] else None,
+            overall_length=entry["item"].overall_length if entry["item"] else None,
+            rim_thickness=entry["item"].rim_thickness if entry["item"] else None,
+            weight=entry["item"].weight if entry["item"] else None,
+            material=entry["item"].material if entry["item"] else None,
+            tooth_hardening=entry["item"].tooth_hardening if entry["item"] else None,
+            material_form=entry["item"].material_form if entry["item"] else None,
+            remarks=entry["item"].remarks if entry["item"] else None,
+        )
+        for (customer_name, item_name, _), entry in totals.items()
+    ]
+    return sorted(rows, key=lambda row: (row.customer_name, row.item_name, -row.unit_price))
 
 
 @router.get("/sales", response_model=SalesPage)

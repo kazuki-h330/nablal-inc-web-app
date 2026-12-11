@@ -45,13 +45,8 @@ export default function HorizontalStackedBarChart({
   const max = axisRoundTo
     ? Math.max(axisRoundTo, Math.ceil(rawMax / axisRoundTo) * axisRoundTo)
     : rawMax;
-  const tickStep = (() => {
-    if (!axisRoundTo) return 0;
-    const count = Math.round(max / axisRoundTo);
-    return axisRoundTo * (count > 8 ? Math.ceil(count / 8) : 1);
-  })();
   const tickValues = axisRoundTo
-    ? Array.from({ length: Math.round(max / tickStep) + 1 }, (_, index) => index * tickStep)
+    ? [0, max / 2, max]
     : [0, 0.5, 1].map((ratio) => max * ratio);
   const x = (value: number) => padding.left + (value / max) * plotWidth;
 
@@ -83,7 +78,7 @@ export default function HorizontalStackedBarChart({
                   x={lineX}
                   y={height - 14}
                   textAnchor="middle"
-                  fontSize="11"
+                  fontSize="13"
                   fill="#7c7468"
                 >
                   {formatValue(value)}
@@ -102,7 +97,7 @@ export default function HorizontalStackedBarChart({
                   x={padding.left - 10}
                   y={centerY + 4}
                   textAnchor="end"
-                  fontSize="11"
+                  fontSize="13"
                   fill="#4b453c"
                 >
                   {row.label}

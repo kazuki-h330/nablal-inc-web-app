@@ -304,7 +304,7 @@ export default function QuoteHistoryTable({
               <colgroup>
                 <col style={{ width: 32 }} />
                 <col style={{ width: 68 }} />
-                <col style={{ width: 124 }} />
+                <col style={{ width: 120 }} />
                 <col style={{ width: 82 }} />
                 <col style={{ width: 55 }} />
                 <col style={{ width: 65 }} />

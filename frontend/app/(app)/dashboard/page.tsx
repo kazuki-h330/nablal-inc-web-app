@@ -22,6 +22,7 @@ const GANTT_TABS = [{ id: "gantt", label: "ガントチャート" }];
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
 
@@ -29,6 +30,9 @@ export default function DashboardPage() {
     apiFetch<DashboardStats>("/dashboard")
       .then(setStats)
       .catch((err) => setError(err instanceof Error ? err.message : "読み込みに失敗しました。"));
+    apiFetch<Order[]>("/orders")
+      .then(setOrders)
+      .catch(() => setOrders([]));
   }, []);
 
   if (error) {
@@ -142,7 +146,13 @@ export default function DashboardPage() {
       <div className="home-graph-grid" style={{ marginTop: 28 }}>
         <div className="home-graph-column">
           <ReportView tabs={FORECAST_TABS} showHeader={false} showTabs={false} />
-          <ReportView tabs={ORDER_TABS} showHeader={false} showTabs={false} />
+          <ReportView
+            tabs={ORDER_TABS}
+            showHeader={false}
+            showTabs={false}
+            filteredOrders={orders}
+            onOrderSelect={setSelectedOrder}
+          />
           <QuoteOriginChart
             mode="monthly"
             title="L加工と計測の売上割合（月別）"

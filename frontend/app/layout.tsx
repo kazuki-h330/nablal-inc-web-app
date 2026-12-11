@@ -11,8 +11,16 @@ const notoSansJP = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: "内部業務システム",
-  description: "見積・受注・納品・請求書・売上管理・データ分析",
+  title: "Phase1 管理システム | Nablal",
+  description: "見積・受注・納品・請求を管理する業務システム",
+  applicationName: "Phase1 管理システム",
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180" }],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

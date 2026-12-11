@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 
 import Modal from "@/components/Modal";
+import CustomerItemTable from "@/components/CustomerItemTable";
 import Pagination from "@/components/Pagination";
 import { apiFetch, apiJson } from "@/lib/api";
-import { yen } from "@/lib/format";
+import { compareItemNames, yen } from "@/lib/format";
 import type { Customer, Item } from "@/lib/types";
 
 type ItemForm = {
@@ -16,6 +17,15 @@ type ItemForm = {
   unit_price: number;
   is_active: boolean;
   customer_id: number | null;
+  outer_diameter: string;
+  inner_diameter: string;
+  overall_length: string;
+  rim_thickness: string;
+  weight: string;
+  material: string;
+  tooth_hardening: string;
+  material_form: string;
+  remarks: string;
 };
 
 const EMPTY_FORM: ItemForm = {
@@ -26,6 +36,15 @@ const EMPTY_FORM: ItemForm = {
   unit_price: 0,
   is_active: true,
   customer_id: null,
+  outer_diameter: "",
+  inner_diameter: "",
+  overall_length: "",
+  rim_thickness: "",
+  weight: "",
+  material: "",
+  tooth_hardening: "",
+  material_form: "",
+  remarks: "",
 };
 
 const PAGE_SIZE = 30;
@@ -38,6 +57,7 @@ export default function ItemsPage() {
   const [customerFilter, setCustomerFilter] = useState("");
   const [sortOrder, setSortOrder] = useState("default");
   const [repeatOnly, setRepeatOnly] = useState(true);
+  const [view, setView] = useState<"master" | "sales">("master");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -86,6 +106,15 @@ export default function ItemsPage() {
       unit_price: item.unit_price,
       is_active: item.is_active,
       customer_id: item.customer_id,
+      outer_diameter: item.outer_diameter != null ? String(item.outer_diameter) : "",
+      inner_diameter: item.inner_diameter != null ? String(item.inner_diameter) : "",
+      overall_length: item.overall_length != null ? String(item.overall_length) : "",
+      rim_thickness: item.rim_thickness != null ? String(item.rim_thickness) : "",
+      weight: item.weight != null ? String(item.weight) : "",
+      material: item.material ?? "",
+      tooth_hardening: item.tooth_hardening ?? "",
+      material_form: item.material_form ?? "",
+      remarks: item.remarks ?? "",
     });
     setFormError("");
     setModalOpen(true);
@@ -100,10 +129,22 @@ export default function ItemsPage() {
     setSaving(true);
     setFormError("");
     try {
+      const payload = {
+        ...form,
+        outer_diameter: form.outer_diameter === "" ? null : Number(form.outer_diameter),
+        inner_diameter: form.inner_diameter === "" ? null : Number(form.inner_diameter),
+        overall_length: form.overall_length === "" ? null : Number(form.overall_length),
+        rim_thickness: form.rim_thickness === "" ? null : Number(form.rim_thickness),
+        weight: form.weight === "" ? null : Number(form.weight),
+        material: form.material.trim() || null,
+        tooth_hardening: form.tooth_hardening.trim() || null,
+        material_form: form.material_form.trim() || null,
+        remarks: form.remarks.trim() || null,
+      };
       if (editing) {
-        await apiJson<Item>(`/items/${editing.id}`, "PUT", form);
+        await apiJson<Item>(`/items/${editing.id}`, "PUT", payload);
       } else {
-        await apiJson<Item>("/items", "POST", form);
+        await apiJson<Item>("/items", "POST", payload);
       }
       if (!editing || (editing.order_count ?? 0) < 2) {
         setRepeatOnly(false);
@@ -139,8 +180,17 @@ export default function ItemsPage() {
     sortOrder === "default"
       ? visibleItems
       : [...visibleItems].sort((a, b) => {
+          if (sortOrder === "name") {
+            return compareItemNames(a.name, b.name) || a.code.localeCompare(b.code);
+          }
           if (sortOrder === "price_asc") {
             return a.unit_price - b.unit_price || a.code.localeCompare(b.code);
+          }
+          if (sortOrder === "newest") {
+            return b.created_at.localeCompare(a.created_at) || b.id - a.id;
+          }
+          if (sortOrder === "oldest") {
+            return a.created_at.localeCompare(b.created_at) || a.id - b.id;
           }
           return b.unit_price - a.unit_price || a.code.localeCompare(b.code);
         });
@@ -162,14 +212,38 @@ export default function ItemsPage() {
             リピート品だけを登録して運用できます。全品登録は不要です。
           </p>
         </div>
-        <button className="btn btn-primary" type="button" onClick={openCreate}>
-          新しい品名
+        {view === "master" ? (
+          <button className="btn btn-primary" type="button" onClick={openCreate}>
+            新しい品名
+          </button>
+        ) : null}
+      </div>
+
+      <div className="report-tabs" role="tablist" aria-label="品名マスタの表示" style={{ marginBottom: 14 }}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "master"}
+          className={`report-tab${view === "master" ? " active" : ""}`}
+          onClick={() => setView("master")}
+        >
+          品名マスタ
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "sales"}
+          className={`report-tab${view === "sales" ? " active" : ""}`}
+          onClick={() => setView("sales")}
+        >
+          顧客別品名
         </button>
       </div>
 
       {error ? <div className="alert alert-error">{error}</div> : null}
 
-      <div className="card">
+      {view === "master" ? (
+        <div className="card">
         <div className="card-body">
           <form
             className="search-bar"
@@ -187,7 +261,9 @@ export default function ItemsPage() {
             <select
               value={customerFilter}
               onChange={(event) => {
-                setCustomerFilter(event.target.value);
+                const value = event.target.value;
+                setCustomerFilter(value);
+                setSortOrder(value ? "name" : "default");
                 setPage(1);
               }}
               aria-label="顧客で絞り込み"
@@ -230,7 +306,10 @@ export default function ItemsPage() {
               }}
               aria-label="並び順"
             >
-              <option value="default">登録順</option>
+              <option value="default">使用頻度順</option>
+              <option value="name">五十音順（英数字が先）</option>
+              <option value="newest">新しい順</option>
+              <option value="oldest">古い順</option>
               <option value="price_desc">単価（高い順）</option>
               <option value="price_asc">単価（安い順）</option>
             </select>
@@ -263,16 +342,18 @@ export default function ItemsPage() {
             </div>
           ) : (
             <div className="table-wrap">
-              <table className="items-table">
+              <table className="ledger-table items-table">
                 <thead>
                   <tr>
                     <th>No.</th>
                     <th>コード</th>
                     <th>顧客</th>
                     <th>品名</th>
+                    <th>材質</th>
+                    <th>歯面焼入</th>
+                    <th>素材</th>
+                    <th>備考</th>
                     <th className="num">使用回数</th>
-                    <th>カテゴリ</th>
-                    <th>単位</th>
                     <th
                       className="num"
                       aria-sort={
@@ -303,7 +384,7 @@ export default function ItemsPage() {
                       </td>
                       <td className="mono">{item.code}</td>
                       <td>{item.customer_name || "共通"}</td>
-                      <td>
+                      <td className="cell-wrap">
                         <div style={{ fontWeight: 600 }}>{item.name}</div>
                         {(item.display_name || "").trim() ? (
                           <div className="small muted">
@@ -311,9 +392,13 @@ export default function ItemsPage() {
                           </div>
                         ) : null}
                       </td>
+                      <td>{item.material || "—"}</td>
+                      <td>{item.tooth_hardening || "—"}</td>
+                      <td>{item.material_form || "—"}</td>
+                      <td className="remarks-cell" title={item.remarks || ""}>
+                        {item.remarks || "—"}
+                      </td>
                       <td className="num">{(item.order_count ?? 0).toLocaleString("ja-JP")}</td>
-                      <td>{item.category || "—"}</td>
-                      <td>{item.unit}</td>
                       <td className="num">{yen(item.unit_price)}</td>
                       <td>
                         <span className={`badge ${item.is_active ? "badge-done" : "badge-cancel"}`}>
@@ -358,6 +443,16 @@ export default function ItemsPage() {
           />
         </div>
       </div>
+      ) : (
+        <CustomerItemTable
+          onEditItem={(itemId) => {
+            const item = items.find((row) => row.id === itemId);
+            if (!item) return;
+            setView("master");
+            openEdit(item);
+          }}
+        />
+      )}
 
       <Modal
         open={modalOpen}
@@ -449,6 +544,102 @@ export default function ItemsPage() {
                 onChange={(event) => setField("unit_price", Number(event.target.value))}
               />
               <span className="hint">見積・受注の明細で初期値として使います。</span>
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-outer">外径（mm）</label>
+              <input
+                id="item-outer"
+                type="number"
+                step="any"
+                value={form.outer_diameter}
+                onChange={(event) => setField("outer_diameter", event.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-inner">内径（mm）</label>
+              <input
+                id="item-inner"
+                type="number"
+                step="any"
+                value={form.inner_diameter}
+                onChange={(event) => setField("inner_diameter", event.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-length">全長（mm）</label>
+              <input
+                id="item-length"
+                type="number"
+                step="any"
+                value={form.overall_length}
+                onChange={(event) => setField("overall_length", event.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-rim">リム厚（mm）</label>
+              <input
+                id="item-rim"
+                type="number"
+                step="any"
+                value={form.rim_thickness}
+                onChange={(event) => setField("rim_thickness", event.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-weight">重量（kg）</label>
+              <input
+                id="item-weight"
+                type="number"
+                step="any"
+                value={form.weight}
+                onChange={(event) => setField("weight", event.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-material">材質</label>
+              <input
+                id="item-material"
+                value={form.material}
+                onChange={(event) => setField("material", event.target.value)}
+                placeholder="例：SCM420H"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-hardening">歯面焼入</label>
+              <input
+                id="item-hardening"
+                value={form.tooth_hardening}
+                onChange={(event) => setField("tooth_hardening", event.target.value)}
+                placeholder="例：浸炭 / 高周波"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="item-material-form">素材</label>
+              <input
+                id="item-material-form"
+                value={form.material_form}
+                onChange={(event) => setField("material_form", event.target.value)}
+                placeholder="例：型鍛 / 黒皮除去"
+              />
+            </div>
+
+            <div className="field full">
+              <label htmlFor="item-remarks">備考</label>
+              <textarea
+                id="item-remarks"
+                rows={3}
+                value={form.remarks}
+                onChange={(event) => setField("remarks", event.target.value)}
+                placeholder="加工・見積に関する注意事項など"
+              />
             </div>
 
             <div className="checkbox-row">

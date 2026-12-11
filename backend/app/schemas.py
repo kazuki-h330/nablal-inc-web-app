@@ -69,6 +69,15 @@ class ItemBase(BaseModel):
     first_year: int | None = None
     last_year: int | None = None
     process_type: str | None = None
+    outer_diameter: float | None = None
+    inner_diameter: float | None = None
+    overall_length: float | None = None
+    rim_thickness: float | None = None
+    weight: float | None = None
+    material: str | None = None
+    tooth_hardening: str | None = None
+    material_form: str | None = None
+    remarks: str | None = None
 
 
 class ItemCreate(ItemBase):
@@ -90,6 +99,15 @@ class ItemUpdate(BaseModel):
     first_year: int | None = None
     last_year: int | None = None
     process_type: str | None = None
+    outer_diameter: float | None = None
+    inner_diameter: float | None = None
+    overall_length: float | None = None
+    rim_thickness: float | None = None
+    weight: float | None = None
+    material: str | None = None
+    tooth_hardening: str | None = None
+    material_form: str | None = None
+    remarks: str | None = None
 
 
 class ItemRead(ItemBase):
@@ -552,6 +570,26 @@ class SalesYearCustomerPoint(BaseModel):
     total: int
 
 
+class CustomerItemPoint(BaseModel):
+    customer_name: str
+    item_name: str
+    item_id: int | None = None
+    quantity: int
+    unit_price: int
+    total: int
+    count: int
+    last_date: date | None
+    outer_diameter: float | None = None
+    inner_diameter: float | None = None
+    overall_length: float | None = None
+    rim_thickness: float | None = None
+    weight: float | None = None
+    material: str | None = None
+    tooth_hardening: str | None = None
+    material_form: str | None = None
+    remarks: str | None = None
+
+
 class TrendPoint(BaseModel):
     year: int
     total: int
@@ -650,77 +688,6 @@ class AnalyticsResponse(BaseModel):
     sales_origin_monthly: list[QuoteOriginPoint]
     sales_origin_yearly: list[QuoteOriginPoint]
     totals: dict[str, int]
-
-
-class ItemSpecCreate(BaseModel):
-    item_name: str = Field(min_length=1, max_length=500)
-    customer_name: str | None = None
-    drawing_no: str | None = None
-    outer_diameter: float | None = None
-    inner_diameter: float | None = None
-    total_length: float | None = None
-    rim_thickness: float | None = None
-    weight_kg: float | None = None
-    material: str | None = None
-    heat_treatment: str | None = None
-    raw_material: str | None = None
-    notes: str | None = None
-
-
-class ItemSpecUpdate(BaseModel):
-    item_name: str | None = Field(default=None, max_length=500)
-    customer_name: str | None = None
-    drawing_no: str | None = None
-    outer_diameter: float | None = None
-    inner_diameter: float | None = None
-    total_length: float | None = None
-    rim_thickness: float | None = None
-    weight_kg: float | None = None
-    material: str | None = None
-    heat_treatment: str | None = None
-    raw_material: str | None = None
-    notes: str | None = None
-
-
-class ItemSpecRead(BaseModel):
-    id: int
-    item_name: str
-    customer_name: str | None
-    drawing_no: str | None
-    outer_diameter: float | None
-    inner_diameter: float | None
-    total_length: float | None
-    rim_thickness: float | None
-    weight_kg: float | None
-    material: str | None
-    heat_treatment: str | None
-    raw_material: str | None
-    notes: str | None
-    created_at: datetime
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class PriceListRow(BaseModel):
-    item_name: str
-    drawing_no: str | None = None
-    quantity: int
-    unit_price: int
-    last_delivery_date: date | None = None
-    delivery_count: int = 0
-    outer_diameter: float | None = None
-    inner_diameter: float | None = None
-    total_length: float | None = None
-    rim_thickness: float | None = None
-    weight_kg: float | None = None
-    material: str | None = None
-    heat_treatment: str | None = None
-    notes: str | None = None
-
-
-class PriceListResponse(BaseModel):
-    customer_name: str
-    rows: list[PriceListRow]
 
 
 class SalesRecordCreate(BaseModel):

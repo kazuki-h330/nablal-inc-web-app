@@ -14,7 +14,6 @@ const NAV = [
   { href: "/sales", label: "納品台帳", description: "日々の納品・売上明細と年度別グラフ" },
   { href: "/invoices", label: "請求書", description: "請求書の作成・印刷・PDF保存" },
   { href: "/consolidated", label: "全年度台帳", description: "過去データの売上推移・主要顧客・単品割合" },
-  { href: "/price-list", label: "単価一覧", description: "顧客別の品名・数量・単価・寸法を一覧" },
   { href: "/customers", label: "顧客マスタ", description: "顧客の一覧・検索・登録" },
   { href: "/items", label: "品名マスタ", description: "リピート品の品名・単価を管理" },
   { href: "/data", label: "データ更新", description: "Excelファイルの取り込みとバックアップ" },
@@ -42,9 +41,10 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-logo">
-        <img src="/nablal-logo.png" alt="Nablal inc." width={160} height={28} />
-      </div>
+      <Link href="/dashboard" className="sidebar-brand" aria-label="Nablal ホーム">
+        <img src="/nablal-logo.png" alt="Nablal Inc." width={900} height={157} />
+        <span className="sidebar-brand-sub">Phase1 管理システム</span>
+      </Link>
       <div className="sidebar-label">メニュー</div>
 
       <nav className="nav" aria-label="メインメニュー">

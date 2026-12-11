@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import StackedBarChart from "@/components/StackedBarChart";
 import { apiFetch } from "@/lib/api";
-import { sen } from "@/lib/format";
+import { senyen } from "@/lib/format";
 import type { Analytics } from "@/lib/types";
 
 const ORIGIN_COLORS: Record<string, string> = {
@@ -14,7 +14,7 @@ const ORIGIN_COLORS: Record<string, string> = {
 };
 
 function compactYen(value: number): string {
-  return sen(value);
+  return senyen(value);
 }
 
 export default function QuoteOriginChart({
@@ -99,7 +99,7 @@ export default function QuoteOriginChart({
     <>
       <div className="chart-heading-row">
         <div>
-          <h2 className="report-title">{title}{valueMode === "amount" ? "（千円）" : ""}</h2>
+          <h2 className="report-title">{title}</h2>
           <p className="small muted" style={{ marginTop: 2 }}>
             {subtitle}
           </p>

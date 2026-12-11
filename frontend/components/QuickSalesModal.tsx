@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
-import { customerDisplayName, today } from "@/lib/format";
+import { customerDisplayName, today, compareItemNames } from "@/lib/format";
 import type { Customer, Item, SalesRecord } from "@/lib/types";
 
 function currentMonth(): string {
@@ -79,6 +79,30 @@ export default function QuickSalesModal({
   }, [open, customers, record]);
 
   const total = Number(quantity) * Number(unitPrice);
+
+  const customerItems = useMemo(
+    () => items.filter((item) => item.customer_id === customerId),
+    [items, customerId],
+  );
+
+  const itemOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: { name: string; item: Item }[] = [];
+    for (const item of customerItems) {
+      const variants = (item.display_name || "")
+        .split("|")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const names = variants.length > 0 ? variants : [item.name];
+      for (const name of names) {
+        if (seen.has(name)) continue;
+        seen.add(name);
+        options.push({ name, item });
+      }
+    }
+    options.sort((a, b) => compareItemNames(a.name, b.name));
+    return options;
+  }, [customerItems]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -157,7 +181,12 @@ export default function QuickSalesModal({
             <select
               id="quick-customer"
               value={customerId}
-              onChange={(event) => setCustomerId(Number(event.target.value))}
+              onChange={(event) => {
+                setCustomerId(Number(event.target.value));
+                setItemName("");
+                setNewItemMode(false);
+                setUnitPrice(0);
+              }}
               required
             >
               <option value={0} disabled>
@@ -187,7 +216,7 @@ export default function QuickSalesModal({
           </div>
           <div className="field full">
             <label htmlFor="quick-item">品名・案件名 *</label>
-<select
+            <select
               id="quick-item"
               value={newItemMode ? "__new__" : itemName}
               onChange={(event) => {
@@ -199,15 +228,8 @@ export default function QuickSalesModal({
                 }
                 setNewItemMode(false);
                 setItemName(value);
-                const matched = items.find(
-                  (item) =>
-                    item.name === value ||
-                    (item.display_name || "")
-                      .split("|")
-                      .map((part) => part.trim())
-                      .includes(value),
-                );
-                if (matched && unitPrice === 0) setUnitPrice(matched.unit_price);
+                const matched = itemOptions.find((option) => option.name === value);
+                if (matched && unitPrice === 0) setUnitPrice(matched.item.unit_price);
                 if (["測定", "計測", "スキャン"].some((word) => value.includes(word))) {
                   setProcessType("計測");
                 }
@@ -216,26 +238,12 @@ export default function QuickSalesModal({
             >
               <option value="">品名を選択</option>
               <option value="__new__">＋新しい品名を登録</option>
-              {items
-                .slice()
-                .sort(
-                  (a, b) =>
-                    (b.order_count ?? 0) - (a.order_count ?? 0) ||
-                    a.name.localeCompare(b.name, "ja"),
-                )
-                .flatMap((item) => {
-                  const variants = (item.display_name || "")
-                    .split("|")
-                    .map((part) => part.trim())
-                    .filter(Boolean);
-                  const names = variants.length > 0 ? variants : [item.name];
-                  return names.map((name) => (
-                    <option key={`${item.id}-${name}`} value={name}>
-                      {name}
-                    </option>
-                  ));
-                })}
-              {itemName && !items.some((item) => item.name === itemName) ? (
+              {itemOptions.map((option) => (
+                <option key={`${option.item.id}-${option.name}`} value={option.name}>
+                  {option.name}
+                </option>
+              ))}
+              {itemName && !itemOptions.some((option) => option.name === itemName) ? (
                 <option value={itemName}>{itemName}</option>
               ) : null}
             </select>
@@ -248,7 +256,11 @@ export default function QuickSalesModal({
                 required
               />
             ) : null}
-            <span className="hint">品名マスタから選択してください。</span>
+            <span className="hint">
+              {customerId === 0
+                ? "先に顧客を選択してください。"
+                : "選択した顧客の品名・案件名を五十音順で表示しています。"}
+            </span>
           </div>
           <div className="field">
             <label htmlFor="quick-quantity">数量 *</label>

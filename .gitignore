@@ -1,18 +1,18 @@
 .venv/
 node_modules/
 .next/
-out/
 __pycache__/
 *.pyc
 *.db
 .env
+.env.local
+.vercel/
 cookies.txt
 webcookies.txt
 realcookies.txt
 import_out.txt
 *_real.json
-*.pem
-*.key
-
-.vercel
-.env*
+frontend/out/
+backend/static/
+*.zip
+chat history

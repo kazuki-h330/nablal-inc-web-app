@@ -3,7 +3,7 @@ import type { GanttPoint } from "@/lib/types";
 
 function formatTimestamp(value: number): string {
   const date = new Date(value);
-  return `${String(date.getFullYear()).slice(2)}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(
+  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(
     date.getDate(),
   ).padStart(2, "0")}`;
 }
@@ -30,13 +30,13 @@ export default function GanttChart({
   const todayTime = today.getTime();
   const todayPercent =
     todayTime >= start && todayTime <= end ? ((todayTime - start) / span) * 100 : null;
-  const tickCount = 6;
+  const tickCount = 3;
   const ticks = Array.from({ length: tickCount + 1 }, (_, index) => {
     const value = start + (span * index) / tickCount;
     const date = new Date(value);
     return {
       percent: (index / tickCount) * 100,
-      label: `${String(date.getFullYear()).slice(2)}/${String(date.getMonth() + 1).padStart(2, "0")}`,
+      label: `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}`,
     };
   });
 

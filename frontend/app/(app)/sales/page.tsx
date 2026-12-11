@@ -371,28 +371,34 @@ export default function SalesDataPage() {
                         <td className="mono">
                           {(data.page - 1) * data.page_size + index + 1}
                         </td>
-                        <td>{row.sales_month || "—"}</td>
-                        <td>{formatDate(row.completion_date)}</td>
-                        <td style={{ fontWeight: 600 }}>
+                        <td style={{ whiteSpace: "nowrap" }}>{row.sales_month || "—"}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>{formatDate(row.completion_date)}</td>
+                        <td style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                           {row.customer_name || "—"}
                         </td>
-                        <td className="cell-wrap" title={row.item_name || ""}>
-                          {row.item_name || "—"}
+                        <td title={row.item_name || ""}>
+                          <div style={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {row.item_name || "—"}
+                          </div>
                         </td>
                         <td className="num">{row.quantity.toLocaleString("ja-JP")}</td>
                         <td className="num">{yen(row.unit_price)}</td>
                         <td className="num">{yen(row.total)}</td>
                         <td>{row.process_type || "—"}</td>
-                        <td className="mono">
-                          {row.customer_order_no || "—"}
+                        <td className="mono" title={row.customer_order_no || ""}>
+                          <div style={{ maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {row.customer_order_no || "—"}
+                          </div>
                         </td>
-                        <td title={row.notes || ""}>
-                          {row.delivery_line_id ? (
-                            <span className="badge badge-progress" style={{ marginRight: 4 }}>
-                              納品連携
-                            </span>
-                          ) : null}
-                          {row.notes || (row.delivery_line_id ? "" : "—")}
+                        <td>
+                          <div style={{ maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={row.notes || ""}>
+                            {row.delivery_line_id ? (
+                              <span className="badge badge-progress" style={{ marginRight: 4 }}>
+                                納品連携
+                              </span>
+                            ) : null}
+                            {row.notes || (row.delivery_line_id ? "" : "—")}
+                          </div>
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <input

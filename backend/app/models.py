@@ -73,6 +73,15 @@ class Item(Base):
     first_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     process_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    outer_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    inner_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    overall_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rim_thickness: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weight: Mapped[float | None] = mapped_column(Float, nullable=True)
+    material: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    tooth_hardening: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    material_form: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     customer: Mapped[Customer | None] = relationship()
 
@@ -359,25 +368,6 @@ class InvoiceLine(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 
     invoice: Mapped[Invoice] = relationship(back_populates="lines")
-
-
-class ItemSpec(Base):
-    __tablename__ = "item_specs"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    item_name: Mapped[str] = mapped_column(String(500), index=True)
-    customer_name: Mapped[str | None] = mapped_column(String(200), nullable=True, index=True)
-    drawing_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    outer_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
-    inner_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
-    total_length: Mapped[float | None] = mapped_column(Float, nullable=True)
-    rim_thickness: Mapped[float | None] = mapped_column(Float, nullable=True)
-    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
-    material: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    heat_treatment: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    raw_material: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class MonthlyRecord(Base):
