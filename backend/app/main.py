@@ -5,6 +5,7 @@ from urllib.parse import unquote
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -27,10 +28,113 @@ from .routers import (
 )
 from .seed import seed
 
+PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "items": [
+        ("customer_id", "INTEGER REFERENCES customers(id)"),
+        ("display_name", "VARCHAR(2000)"),
+        ("order_count", "INTEGER"),
+        ("total_quantity", "INTEGER"),
+        ("total_amount", "INTEGER"),
+        ("first_year", "INTEGER"),
+        ("last_year", "INTEGER"),
+        ("process_type", "VARCHAR(50)"),
+        ("outer_diameter", "FLOAT"),
+        ("inner_diameter", "FLOAT"),
+        ("overall_length", "FLOAT"),
+        ("rim_thickness", "FLOAT"),
+        ("weight", "FLOAT"),
+        ("material", "VARCHAR(100)"),
+        ("tooth_hardening", "VARCHAR(100)"),
+        ("material_form", "VARCHAR(100)"),
+        ("remarks", "TEXT"),
+    ],
+    "orders": [
+        ("project_name", "VARCHAR(500)"),
+        ("start_month", "DATE"),
+        ("monthly_quantity", "INTEGER"),
+        ("monthly_amount", "INTEGER"),
+        ("month_count", "INTEGER"),
+        ("fiscal_year", "INTEGER"),
+    ],
+    "quotes": [
+        ("project_name", "VARCHAR(500)"),
+        ("contact_person", "VARCHAR(200)"),
+        ("order_source", "VARCHAR(200)"),
+        ("origin", "VARCHAR(20)"),
+        ("judgment", "VARCHAR(30)"),
+        ("quantity", "INTEGER"),
+        ("unit", "VARCHAR(20) DEFAULT '個' NOT NULL"),
+        ("charge", "INTEGER"),
+        ("size", "VARCHAR(50)"),
+        ("competitor", "VARCHAR(100)"),
+        ("chuck", "VARCHAR(100)"),
+        ("business_model", "VARCHAR(100)"),
+        ("difficulty", "VARCHAR(50)"),
+        ("due_term", "VARCHAR(50)"),
+        ("busy", "VARCHAR(50)"),
+        ("track_record", "VARCHAR(50)"),
+        ("machine", "VARCHAR(100)"),
+        ("software", "VARCHAR(100)"),
+        ("travel", "VARCHAR(100)"),
+        ("base_charge", "INTEGER"),
+        ("p_value", "FLOAT"),
+        ("outsourcing_rate", "FLOAT"),
+        ("process_rows_json", "TEXT"),
+        ("initial_items_json", "TEXT"),
+        ("initial_recovery_rate", "INTEGER DEFAULT 100 NOT NULL"),
+        ("initial_before", "INTEGER DEFAULT 0 NOT NULL"),
+        ("initial_adjustment", "INTEGER DEFAULT 0 NOT NULL"),
+        ("initial_after", "INTEGER DEFAULT 0 NOT NULL"),
+        ("final_amount", "INTEGER DEFAULT 0 NOT NULL"),
+    ],
+    "invoice_lines": [
+        ("unit", "VARCHAR(20) DEFAULT '個' NOT NULL"),
+    ],
+    "invoices": [
+        ("billing_month", "VARCHAR(7)"),
+    ],
+    "sales_records": [
+        ("delivery_line_id", "INTEGER"),
+        ("process_type", "VARCHAR(100)"),
+        ("setup_hours", "FLOAT"),
+        ("work_hours", "FLOAT"),
+        ("actual", "FLOAT"),
+        ("balance", "FLOAT"),
+        ("claw_3_4", "VARCHAR(20)"),
+        ("claw_3_5", "VARCHAR(20)"),
+        ("closing_day", "VARCHAR(20)"),
+    ],
+    "customers": [
+        ("legacy_code", "VARCHAR(50)"),
+        ("code_history", "VARCHAR(1000)"),
+        ("name_variants", "VARCHAR(2000)"),
+        ("closing_day", "VARCHAR(20)"),
+        ("first_year", "INTEGER"),
+        ("last_year", "INTEGER"),
+        ("total_quantity", "INTEGER"),
+        ("total_amount", "INTEGER"),
+        ("master_source", "VARCHAR(50)"),
+    ],
+}
+
+
+def _auto_migrate() -> None:
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table, columns in PENDING_COLUMNS.items():
+            if table not in existing_tables:
+                continue
+            current = {c["name"] for c in inspector.get_columns(table)}
+            for name, ddl_type in columns:
+                if name not in current:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl_type}"))
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _auto_migrate()
     seed()
     yield
 
