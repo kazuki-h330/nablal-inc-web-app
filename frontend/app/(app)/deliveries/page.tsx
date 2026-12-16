@@ -257,7 +257,7 @@ export default function DeliveriesPage() {
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">納品</h1>
+          <h1 className="page-title">納品台帳</h1>
           <p className="page-subtitle">
             受注画面の「納品」から記録できます。ここでは納品履歴を確認できます。
           </p>
