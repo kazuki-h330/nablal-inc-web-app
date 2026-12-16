@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -514,6 +515,9 @@ export default function QuotesPage() {
           <a className="btn btn-secondary" href="#quote-graphs">
             グラフを見る
           </a>
+          <Link className="btn btn-secondary" href="/ai-quote">
+            AI見積支援（図面から）
+          </Link>
           <button
             className="btn btn-primary"
             type="button"

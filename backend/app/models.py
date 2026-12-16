@@ -380,6 +380,102 @@ class MonthlyRecord(Base):
     sales: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class AiDrawing(Base):
+    """A drawing read by the AI quote assistant.
+
+    kind="analysis": a new drawing analysed for a quote (one row per upload).
+    kind="library":  a past drawing registered as reference (one row per part; a catalog
+                     page such as 断面図鑑 yields several rows sharing file_sha256).
+    """
+
+    __tablename__ = "ai_drawings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), default="analysis", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    file_name: Mapped[str] = mapped_column(String(300), default="")
+    media_type: Mapped[str] = mapped_column(String(100), default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
+    file_sha256: Mapped[str] = mapped_column(String(64), default="", index=True)
+    part_index: Mapped[int] = mapped_column(Integer, default=0)
+    # 1-based page of a multi-page PDF read on its own (library catalogs); None = whole file.
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    customer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    user_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    drawing_no: Mapped[str | None] = mapped_column(String(200), nullable=True, index=True)
+    part_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    shape_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    material: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    outer_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    inner_diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    overall_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rim_thickness: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weight: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    extraction_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    candidates_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    estimate_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    usage_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    quote_id: Mapped[int | None] = mapped_column(
+        ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    price_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+    customer: Mapped[Customer | None] = relationship()
+    quote: Mapped[Quote | None] = relationship()
+    item: Mapped[Item | None] = relationship()
+
+    @staticmethod
+    def _load(raw: str | None, default):
+        try:
+            value = json.loads(raw) if raw else default
+        except (TypeError, ValueError):
+            return default
+        return value if isinstance(value, type(default)) else default
+
+    @property
+    def extraction(self) -> dict:
+        return self._load(self.extraction_json, {})
+
+    @property
+    def candidates(self) -> list:
+        return self._load(self.candidates_json, [])
+
+    @property
+    def estimate(self) -> dict | None:
+        value = self._load(self.estimate_json, {})
+        return value or None
+
+    @property
+    def usage(self) -> list:
+        """One entry per Claude API call made for this row (extract, estimate, re-estimate...)."""
+        return [u for u in self._load(self.usage_json, []) if isinstance(u, dict)]
+
+    @property
+    def customer_name(self) -> str:
+        return self.customer.name if self.customer else ""
+
+    @property
+    def quote_no(self) -> str:
+        return self.quote.quote_no if self.quote else ""
+
+    @property
+    def item_name(self) -> str:
+        return self.item.name if self.item else ""
+
+
 class SalesRecord(Base):
     __tablename__ = "sales_records"
 

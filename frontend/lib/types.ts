@@ -437,3 +437,165 @@ export type SalesPage = {
   items: SalesRecord[];
   monthly_totals: SalesTrendPoint[];
 };
+
+// ---------------------------------------------------------------- AI見積支援
+
+export type AiStatus = {
+  enabled: boolean;
+  model: string;
+  max_upload_mb: number;
+  month_runs: number;
+  month_cost_usd: number;
+};
+
+export type AiCandidateType = "見積" | "納品実績" | "品名マスタ" | "過去図面";
+
+export type AiCandidate = {
+  key: string;
+  type: AiCandidateType;
+  title: string;
+  customer: string | null;
+  date: string | null;
+  score: number;
+  match: string;
+  quote_no?: string;
+  origin?: string | null;
+  judgment?: string | null;
+  quantity?: number | null;
+  charge?: number | null;
+  amount?: number | null;
+  unit_price?: number | null;
+  conditions?: string | null;
+  process_type?: string | null;
+  hours?: string | null;
+  dims?: string | null;
+  material?: string | null;
+  order_count?: number | null;
+  total_quantity?: number | null;
+  remarks?: string | null;
+  shape?: string | null;
+  part_type?: string | null;
+  file_name?: string | null;
+  linked_quote?: string | null;
+  price_note?: string | null;
+};
+
+export type AiDrawingPart = {
+  title: string;
+  drawing_no: string;
+  part_type: string;
+  shape_summary: string;
+  material: string;
+  heat_treatment: string;
+  material_form: string;
+  outer_diameter_mm: number | null;
+  inner_diameter_mm: number | null;
+  length_mm: number | null;
+  rim_thickness_mm: number | null;
+  min_wall_thickness_mm: number | null;
+  weight_kg: number | null;
+  tightest_tolerance: string;
+  surface_roughness: string;
+  machining_features: string[];
+  notes: string;
+};
+
+export type AiExtraction = {
+  document_type?: string;
+  readability?: string;
+  customer_hint?: string;
+  parts?: AiDrawingPart[];
+  overall_notes?: string;
+};
+
+export type AiEstimateRow = {
+  process: string;
+  sub: string;
+  name: string;
+  setup_h: number;
+  program_h: number;
+  post_h: number;
+  first_check_h: number;
+  processing_h: number;
+  basis: string;
+};
+
+export type AiEstimate = {
+  project_name: string;
+  summary: string;
+  conditions: {
+    material: string;
+    size: string;
+    machine: string;
+    chuck: string;
+    business_model: string;
+    difficulty: string;
+    due: string;
+    busy: string;
+    track_record: string;
+    base_charge: number;
+    p_value: number;
+  };
+  process_rows: AiEstimateRow[];
+  price: { unit_low: number; unit_mid: number; unit_high: number; basis: string };
+  references: Array<{ key: string; reason: string }>;
+  reasoning: string[];
+  risks: string[];
+  confidence: "高" | "中" | "低";
+  calc: {
+    quantity: number;
+    time_charge: number;
+    total_hours: number;
+    amount: number;
+    unit_price: number;
+    total: number;
+  };
+  created_at: string;
+};
+
+export type AiDrawingSummary = {
+  id: number;
+  kind: "analysis" | "library";
+  created_at: string | null;
+  file_name: string;
+  media_type: string;
+  file_size: number;
+  part_index: number;
+  source_page: number | null;
+  customer_id: number | null;
+  customer_name: string | null;
+  quantity: number | null;
+  user_notes: string | null;
+  title: string | null;
+  drawing_no: string | null;
+  part_type: string | null;
+  shape_summary: string | null;
+  material: string | null;
+  outer_diameter: number | null;
+  inner_diameter: number | null;
+  overall_length: number | null;
+  rim_thickness: number | null;
+  weight: number | null;
+  quote_id: number | null;
+  quote_no: string | null;
+  item_id: number | null;
+  item_name: string | null;
+  price_note: string | null;
+  model: string | null;
+  has_estimate: boolean;
+  estimate_unit_mid: number | null;
+  cost_usd: number;
+};
+
+export type AiDrawingDetail = AiDrawingSummary & {
+  extraction: AiExtraction;
+  candidates: AiCandidate[];
+  estimate: AiEstimate | null;
+};
+
+export type AiLibraryResult = {
+  page: number | null;
+  page_count: number;
+  already_registered: boolean;
+  created: AiDrawingSummary[];
+};

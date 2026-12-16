@@ -198,18 +198,60 @@ function newRow(id: number, index: number, quantity: number): ProcessRow {
   };
 }
 
+/** Values to prefill a new quote with (e.g. an AI estimate). Only used when `quote` is null. */
+export type QuoteDraft = {
+  customerId?: number | null;
+  projectName?: string;
+  quantity?: number | null;
+  material?: string;
+  size?: string;
+  machine?: string;
+  chuck?: string;
+  businessModel?: string;
+  difficulty?: string;
+  due?: string;
+  busy?: string;
+  trackRecord?: string;
+  baseCharge?: number;
+  pValue?: number;
+  notes?: string;
+  rows?: Array<{
+    process: string;
+    sub?: string;
+    name?: string;
+    setup?: number;
+    program?: number;
+    post?: number;
+    firstCheck?: number;
+    processing?: number;
+    basis?: string;
+  }>;
+};
+
+function processCategory(process: string): string {
+  if (process.startsWith("MC")) return "MC工程";
+  if (process.startsWith("その他")) return "その他工程";
+  return "L工程";
+}
+
+function pick(options: Option[], value: string | undefined, fallback: string): string {
+  return value && options.some((option) => option.value === value) ? value : fallback;
+}
+
 export default function QuoteCalculator({
   open,
   customers,
   quote = null,
+  draft = null,
   onClose,
   onSaved,
 }: {
   open: boolean;
   customers: Customer[];
   quote?: Quote | null;
+  draft?: QuoteDraft | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: Quote) => void;
 }) {
   const [customerId, setCustomerId] = useState(0);
   const [projectName, setProjectName] = useState("");
@@ -370,7 +412,47 @@ if (quote) {
     setInitialRate(100);
     setInitialItems(defaultInitialItems());
     setError("");
-  }, [open, customers, quote]);
+
+    if (draft) {
+      const quantity = Math.max(1, Math.round(Number(draft.quantity) || 1));
+      if (draft.customerId && customers.some((item) => item.id === draft.customerId)) {
+        setCustomerId(draft.customerId);
+      }
+      setProjectName(draft.projectName || "");
+      setOrderQuantity(quantity);
+      if (draft.material && MATERIALS.some((item) => item.value === draft.material)) {
+        setMaterial(draft.material);
+      }
+      setSize(pick(SIZE_OPTIONS, draft.size, "＜500"));
+      setMachine(pick(MACHINE_OPTIONS, draft.machine, "普通NC"));
+      setChuck(pick(CHUCK_OPTIONS, draft.chuck, "3爪"));
+      setBusinessModel(pick(BUSINESS_OPTIONS, draft.businessModel, "なし"));
+      setDifficulty(pick(DIFFICULTY_OPTIONS, draft.difficulty, "普通"));
+      setDue(pick(DUE_OPTIONS, draft.due, "普通"));
+      setBusy(pick(BUSY_OPTIONS, draft.busy, "普通"));
+      setResult(pick(RESULT_OPTIONS, draft.trackRecord, "初"));
+      if (draft.baseCharge && draft.baseCharge > 0) setBaseCharge(draft.baseCharge);
+      if (draft.pValue && draft.pValue > 0) setPValue(draft.pValue);
+      setNotes(draft.notes || "");
+      if (draft.rows && draft.rows.length > 0) {
+        setRows(
+          draft.rows.map((raw, index) => ({
+            ...newRow(index + 1, index + 1, quantity),
+            category: processCategory(raw.process),
+            process: raw.process,
+            sub: raw.sub || "",
+            name: raw.name || "",
+            setup: Number(raw.setup) || 0,
+            setupBasis: raw.basis || "",
+            program: Number(raw.program) || 0,
+            post: Number(raw.post) || 0,
+            firstCheck: Number(raw.firstCheck) || 0,
+            processing: Number(raw.processing) || 0,
+          })),
+        );
+      }
+    }
+  }, [open, customers, quote, draft]);
 
   const materialInfo = MATERIALS.find((item) => item.value === material) ?? MATERIALS[0];
 
@@ -598,12 +680,10 @@ if (quote) {
           },
         ],
       };
-      if (quote) {
-        await apiJson<Quote>(`/quotes/${quote.id}`, "PUT", payload);
-      } else {
-        await apiJson<Quote>("/quotes", "POST", payload);
-      }
-      onSaved();
+      const saved = quote
+        ? await apiJson<Quote>(`/quotes/${quote.id}`, "PUT", payload)
+        : await apiJson<Quote>("/quotes", "POST", payload);
+      onSaved(saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存に失敗しました。");
     } finally {

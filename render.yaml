@@ -21,6 +21,8 @@ services:
         sync: false
       - key: ADMIN_NAME
         value: "管理者"
+      - key: ANTHROPIC_API_KEY
+        sync: false
 
 databases:
   - name: phase1-db

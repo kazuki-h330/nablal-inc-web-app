@@ -14,6 +14,7 @@ from .cache import clear_cache
 from .config import settings
 from .database import Base, engine
 from .routers import (
+    ai_quote,
     analytics,
     auth,
     customers,
@@ -115,6 +116,9 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("total_amount", "INTEGER"),
         ("master_source", "VARCHAR(50)"),
     ],
+    "ai_drawings": [
+        ("source_page", "INTEGER"),
+    ],
 }
 
 
@@ -175,6 +179,7 @@ app.include_router(invoices.router, prefix="/api")
 app.include_router(monthly.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
 app.include_router(imports.router, prefix="/api")
+app.include_router(ai_quote.router, prefix="/api")
 
 
 @app.get("/api/health")

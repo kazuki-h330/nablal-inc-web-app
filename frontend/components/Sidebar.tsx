@@ -10,6 +10,7 @@ import type { User } from "@/lib/types";
 const NAV = [
   { href: "/dashboard", label: "ホーム", description: "売上と受注の状況を確認" },
   { href: "/quotes", label: "見積", description: "見積の作成・修正とL加工 / 3Dの分析" },
+  { href: "/ai-quote", label: "AI見積支援", description: "図面から類似案件を探して見積案を作成" },
   { href: "/orders", label: "受注台帳", description: "受注・納期・月別売上予測・ガントチャート" },
   { href: "/sales", label: "納品台帳", description: "日々の納品・売上明細と年度別グラフ" },
   { href: "/invoices", label: "請求書", description: "請求書の作成・印刷・PDF保存" },
