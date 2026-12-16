@@ -34,12 +34,14 @@ export default function OrderDetailModal({
               納品を記録する
             </Link>
           ) : null}
-          <Link
-            className="btn btn-secondary"
-            href={`/sales?q=${encodeURIComponent(order.project_name || order.order_no)}`}
-          >
-            売上台帳で見る
-          </Link>
+          {order.project_name ? (
+            <Link
+              className="btn btn-secondary"
+              href={`/sales?q=${encodeURIComponent(order.project_name)}`}
+            >
+              売上台帳で見る
+            </Link>
+          ) : null}
           <Link className="btn btn-secondary" href={`/orders?q=${encodeURIComponent(order.order_no)}`}>
             受注画面で開く
           </Link>

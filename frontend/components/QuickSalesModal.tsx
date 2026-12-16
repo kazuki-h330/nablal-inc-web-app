@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
-import { customerDisplayName, today, compareItemNames } from "@/lib/format";
+import { customerDisplayName, today, compareItemNames, shortCustomerName } from "@/lib/format";
 import type { Customer, Item, SalesRecord } from "@/lib/types";
 
 function currentMonth(): string {
@@ -17,6 +17,7 @@ export default function QuickSalesModal({
   customers,
   items,
   record = null,
+  copyFrom = null,
   onClose,
   onSaved,
 }: {
@@ -24,6 +25,7 @@ export default function QuickSalesModal({
   customers: Customer[];
   items: Item[];
   record?: SalesRecord | null;
+  copyFrom?: SalesRecord | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -43,24 +45,32 @@ export default function QuickSalesModal({
 
   useEffect(() => {
     if (!open) return;
-    if (record) {
+    const source = record ?? copyFrom;
+    if (source) {
+      const shortName = shortCustomerName(source.customer_name);
       const customer = customers.find(
         (item) =>
-          (record.customer_code && item.code === record.customer_code) ||
-          item.name === record.customer_name ||
-          item.display_name === record.customer_name,
+          (!!source.customer_code && item.code === source.customer_code) ||
+          item.name === source.customer_name ||
+          item.display_name === source.customer_name ||
+          shortCustomerName(item.name) === shortName ||
+          (item.display_name || "")
+            .split("|")
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .some((part) => part === source.customer_name || shortCustomerName(part) === shortName),
       );
       setCustomerId(customer?.id ?? 0);
-      setItemName(record.item_name || "");
+      setItemName(source.item_name || "");
       setNewItemMode(false);
-      setSalesMonth(record.sales_month || currentMonth());
-      setCompletionDate(record.completion_date || "");
-      setQuantity(record.quantity || 1);
-      setUnit(record.unit || "個");
-      setUnitPrice(record.unit_price || 0);
-      setProcessType(record.process_type || "加工");
-      setCustomerOrderNo(record.customer_order_no || "");
-      setNotes(record.notes || "");
+      setSalesMonth(source.sales_month || currentMonth());
+      setCompletionDate(source.completion_date || "");
+      setQuantity(source.quantity || 1);
+      setUnit(source.unit || "個");
+      setUnitPrice(source.unit_price || 0);
+      setProcessType(source.process_type || "加工");
+      setCustomerOrderNo(source.customer_order_no || "");
+      setNotes(source.notes || "");
       setError("");
       return;
     }
@@ -76,7 +86,7 @@ export default function QuickSalesModal({
     setCustomerOrderNo("");
     setNotes("");
     setError("");
-  }, [open, customers, record]);
+  }, [open, customers, record, copyFrom]);
 
   const total = Number(quantity) * Number(unitPrice);
 
@@ -157,7 +167,7 @@ export default function QuickSalesModal({
     <Modal
       open={open}
       wide
-      title={record ? "納品を編集" : "納品を追加"}
+      title={record ? "納品を編集" : copyFrom ? "納品をコピー" : "納品を追加"}
       onClose={onClose}
       footer={
         <>

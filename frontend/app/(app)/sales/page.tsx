@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 
 import Pagination from "@/components/Pagination";
 import QuickSalesModal from "@/components/QuickSalesModal";
-import SalesRecordDetailModal from "@/components/SalesRecordDetailModal";
 import { apiFetch } from "@/lib/api";
 import { formatDate, yen } from "@/lib/format";
 import type { Customer, Item, SalesPage, SalesRecord } from "@/lib/types";
@@ -41,9 +40,9 @@ export default function SalesDataPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [sortOrder, setSortOrder] = useState("date_desc");
   const [page, setPage] = useState(1);
-  const [selectedRecord, setSelectedRecord] = useState<SalesRecord | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<SalesRecord | null>(null);
+  const [copyingRecord, setCopyingRecord] = useState<SalesRecord | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -358,16 +357,12 @@ export default function SalesDataPage() {
                       <th>注番</th>
                       <th>備考</th>
                       <th style={{ textAlign: "center" }}>請求済</th>
-                      <th style={{ textAlign: "right" }}>詳細</th>
+                      <th style={{ textAlign: "right" }}>操作</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.items.map((row, index) => (
-                      <tr
-                        key={row.id}
-                        className="clickable-row"
-                        onClick={() => setSelectedRecord(row)}
-                      >
+                      <tr key={row.id}>
                         <td className="mono">
                           {(data.page - 1) * data.page_size + index + 1}
                         </td>
@@ -424,6 +419,16 @@ export default function SalesDataPage() {
                               type="button"
                               onClick={(event) => {
                                 event.stopPropagation();
+                                setCopyingRecord(row);
+                              }}
+                            >
+                              複製
+                            </button>
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
                                 setEditingRecord(row);
                               }}
                             >
@@ -458,23 +463,21 @@ export default function SalesDataPage() {
         </div>
       </div>
 
-      <SalesRecordDetailModal
-        record={selectedRecord}
-        onClose={() => setSelectedRecord(null)}
-      />
-
       <QuickSalesModal
-        open={quickOpen || !!editingRecord}
+        open={quickOpen || !!editingRecord || !!copyingRecord}
         customers={customers}
         items={items}
         record={editingRecord}
+        copyFrom={copyingRecord}
         onClose={() => {
           setQuickOpen(false);
           setEditingRecord(null);
+          setCopyingRecord(null);
         }}
         onSaved={() => {
           setQuickOpen(false);
           setEditingRecord(null);
+          setCopyingRecord(null);
           setPage(1);
           setReloadToken((value) => value + 1);
         }}

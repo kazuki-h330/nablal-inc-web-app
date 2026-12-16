@@ -155,26 +155,6 @@ export default function DeliveriesPage() {
     }
   }
 
-  function duplicateDelivery(delivery: Delivery) {
-    const order = orders.find((o) => o.id === delivery.order_id);
-    if (!order) {
-      setError("この納品に対応する受注が見つかりません。");
-      return;
-    }
-    setForm({
-      order_id: order.id,
-      delivery_date: today(),
-      process_type: "加工",
-      notes: "",
-      lines: delivery.lines.map((line) => ({
-        order_line_id: line.order_line_id,
-        quantity: line.quantity,
-      })),
-    });
-    setFormError("");
-    setModalOpen(true);
-  }
-
   async function remove(delivery: Delivery) {
     if (
       !window.confirm(
@@ -257,7 +237,7 @@ export default function DeliveriesPage() {
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">納品台帳</h1>
+          <h1 className="page-title">納品</h1>
           <p className="page-subtitle">
             受注画面の「納品」から記録できます。ここでは納品履歴を確認できます。
           </p>
@@ -412,13 +392,6 @@ export default function DeliveriesPage() {
                               明細
                             </button>
                             <button
-                              className="btn btn-secondary btn-sm"
-                              type="button"
-                              onClick={() => duplicateDelivery(delivery)}
-                            >
-                              複製
-                            </button>
-                            <button
                               className="btn btn-danger btn-sm"
                               type="button"
                               onClick={() => remove(delivery)}
@@ -520,12 +493,6 @@ export default function DeliveriesPage() {
                     </option>
                   ))}
                 </select>
-                {selectedOrder ? (
-                  <div className="hint" style={{ marginTop: 4 }}>
-                    顧客: <strong>{selectedOrder.customer_name}</strong>
-                    {selectedOrder.project_name ? ` ／ 案件: ${selectedOrder.project_name}` : ""}
-                  </div>
-                ) : null}
               </div>
 
               <div className="field">
