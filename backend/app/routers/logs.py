@@ -64,7 +64,15 @@ def login_history(
     q = db.query(OperationLog).filter(OperationLog.action == "login")
     total = q.count()
     items = q.order_by(OperationLog.created_at.desc()).offset(offset).limit(limit).all()
-    return {
-        "items": [OperationLogRead.model_validate(i) for i in items],
-        "total": total,
-    }
+
+    user_cache: dict[int, User | None] = {}
+    result = []
+    for log in items:
+        if log.user_id not in user_cache:
+            user_cache[log.user_id] = db.get(User, log.user_id) if log.user_id else None
+        u = user_cache[log.user_id]
+        entry = OperationLogRead.model_validate(log).model_dump()
+        entry["user_position"] = u.position if u else None
+        entry["user_email"] = u.email if u else None
+        result.append(entry)
+    return {"items": result, "total": total}

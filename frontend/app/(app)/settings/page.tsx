@@ -213,7 +213,8 @@ function LoginHistorySection() {
                   <tr>
                     <th>日時</th>
                     <th>ユーザー</th>
-                    <th>IPアドレス</th>
+                    <th>役職</th>
+                    <th>メールアドレス</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -221,9 +222,8 @@ function LoginHistorySection() {
                     <tr key={log.id}>
                       <td style={{ whiteSpace: "nowrap" }}>{fmtDate(log.created_at)}</td>
                       <td>{log.user_name || "—"}</td>
-                      <td className="mono" style={{ fontSize: 12 }}>
-                        {log.ip_address || "—"}
-                      </td>
+                      <td>{(log as Record<string, unknown>).user_position as string || "—"}</td>
+                      <td>{(log as Record<string, unknown>).user_email as string || "—"}</td>
                     </tr>
                   ))}
                 </tbody>

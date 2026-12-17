@@ -12,6 +12,7 @@ SEED_USERS = [
         "name": "村尾 祐介",
         "password": "GV2WYTTHG42",
         "role": "admin",
+        "position": "有限会社Nablal 代表取締役",
     },
 ]
 
@@ -31,15 +32,19 @@ def seed() -> None:
             db.flush()
 
         for su in SEED_USERS:
-            if not db.query(User).filter(User.email == su["email"]).first():
+            existing = db.query(User).filter(User.email == su["email"]).first()
+            if not existing:
                 db.add(
                     User(
                         email=su["email"],
                         name=su["name"],
                         password_hash=hash_password(su["password"]),
                         role=su["role"],
+                        position=su.get("position"),
                     )
                 )
+            elif su.get("position") and not existing.position:
+                existing.position = su["position"]
 
         customers: list[Customer] = db.query(Customer).order_by(Customer.id).all()
         if not customers:
