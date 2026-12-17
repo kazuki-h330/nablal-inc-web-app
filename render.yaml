@@ -7,10 +7,9 @@ services:
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     plan: free
     envVars:
+      # Neon (AWS Singapore) pooled connection string, postgresql+psycopg://... — set in the dashboard.
       - key: DATABASE_URL
-        fromDatabase:
-          name: phase1-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: FRONTEND_ORIGIN
@@ -23,8 +22,3 @@ services:
         value: "管理者"
       - key: ANTHROPIC_API_KEY
         sync: false
-
-databases:
-  - name: phase1-db
-    plan: free
-    databaseName: phase1

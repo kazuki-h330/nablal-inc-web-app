@@ -359,6 +359,17 @@ npm run dev
 開発中は SQLite を使っているため、PostgreSQL をインストールしなくても動きます。
 本番では `DATABASE_URL` を PostgreSQL に変更してください。
 
+### 本番環境（2026年12月〜）
+
+| 項目 | 内容 |
+|---|---|
+| DB | Neon（AWS Singapore / PostgreSQL 18 / 無料プラン） |
+| API（Vercel） | シンガポール（`sin1`）で実行。`vercel.json` の `regions` で指定 |
+| Render | 同じ Neon DB を使用（サーバーは米国 Oregon） |
+
+- `DATABASE_URL` は Neon の「Connection pooling」の接続文字列を使い、先頭を `postgresql+psycopg://` にします。
+- DB と API は同じ地域に置いてください。離れると、1回のクエリごとに通信待ちが発生して画面が遅くなります。
+
 ## PostgreSQL に切り替える
 
 1. PostgreSQL をインストールします。
