@@ -194,12 +194,18 @@ textarea {
 
 /* ---- TopBar ---- */
 .topbar {
+  position: fixed;
+  top: 0;
+  left: 236px;
+  right: 0;
+  z-index: 90;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 56px;
+  height: 64px;
   padding: 0 28px;
-  background: var(--surface);
+  background: var(--sidebar);
+  color: var(--sidebar-text);
   border-bottom: 1px solid var(--border);
 }
 
@@ -212,7 +218,7 @@ textarea {
 }
 
 .topbar-crumb {
-  color: var(--muted);
+  color: var(--sidebar-muted);
   font-size: 13px;
   text-decoration: none;
   white-space: nowrap;
@@ -224,12 +230,12 @@ textarea {
 }
 
 .topbar-crumb-current {
-  color: var(--text);
+  color: var(--sidebar-text);
   font-weight: 600;
 }
 
 .topbar-crumb-current:hover {
-  color: var(--text);
+  color: var(--sidebar-text);
 }
 
 .topbar-crumb-sep-wrap {
@@ -263,7 +269,7 @@ textarea {
 
 .topbar-user-btn:hover,
 .topbar-user-btn[aria-expanded="true"] {
-  background: var(--surface-2);
+  background: rgba(0, 0, 0, 0.06);
   border-color: var(--border);
 }
 
@@ -283,6 +289,7 @@ textarea {
 .topbar-name {
   font-size: 13px;
   font-weight: 600;
+  color: var(--sidebar-text);
 }
 
 .topbar-role-badge {
@@ -311,7 +318,7 @@ textarea {
 }
 
 .topbar-chevron {
-  color: var(--muted);
+  color: var(--sidebar-muted);
   transition: transform 0.15s;
 }
 
@@ -525,6 +532,7 @@ textarea {
   flex: 1;
   min-width: 0;
   padding: 36px 44px 72px;
+  margin-top: 64px;
 }
 
 .page-header {
