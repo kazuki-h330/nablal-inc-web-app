@@ -155,6 +155,7 @@ app.add_middleware(
     secret_key=settings.secret_key,
     same_site="lax",
     https_only=settings.frontend_origin.startswith("https://"),
+    max_age=12 * 60 * 60,
 )
 app.add_middleware(
     CORSMiddleware,

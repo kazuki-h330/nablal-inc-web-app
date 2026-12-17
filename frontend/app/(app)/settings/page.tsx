@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { apiFetch, apiJson } from "@/lib/api";
-import type { OperationLog, User } from "@/lib/types";
+import type { User } from "@/lib/types";
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "管理者",
@@ -20,18 +20,6 @@ function fmtLogin(iso: string | null | undefined) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-  });
-}
-
-function fmtDate(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleString("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
   });
 }
 
@@ -165,95 +153,67 @@ function PasswordSection() {
 }
 
 function LoginHistorySection() {
-  const [logs, setLogs] = useState<OperationLog[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const pageSize = 50;
-
-  async function load(p: number) {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.set("limit", String(pageSize));
-      params.set("offset", String((p - 1) * pageSize));
-      const data = await apiFetch<{ items: OperationLog[]; total: number }>(
-        `/logs/login-history?${params}`
-      );
-      setLogs(data.items);
-      setTotal(data.total);
-      setPage(p);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   useEffect(() => {
-    load(1);
+    apiFetch<User[]>("/auth/users")
+      .then(setUsers)
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="card">
       <div className="card-body">
         <h2 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 600 }}>ログイン履歴</h2>
+        <p className="muted" style={{ fontSize: 13, marginBottom: 16 }}>
+          12時間操作がない場合、自動的にログアウトされます。
+        </p>
 
         {loading ? (
           <div className="empty">読み込み中...</div>
-        ) : logs.length === 0 ? (
+        ) : users.length === 0 ? (
           <div className="empty">
-            <div className="empty-title">ログイン履歴がありません</div>
+            <div className="empty-title">ユーザーがいません</div>
           </div>
         ) : (
-          <>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>日時</th>
-                    <th>ユーザー</th>
-                    <th>役職</th>
-                    <th>メールアドレス</th>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ユーザー</th>
+                  <th>役職</th>
+                  <th>権限</th>
+                  <th>メールアドレス</th>
+                  <th>最終ログイン</th>
+                  <th>状態</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td style={{ fontWeight: 600 }}>{u.name}</td>
+                    <td>{u.position || "—"}</td>
+                    <td>
+                      <span className={`topbar-role-badge topbar-role-${u.role}`}>
+                        {ROLE_LABELS[u.role] ?? u.role}
+                      </span>
+                    </td>
+                    <td>{u.email}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtLogin(u.last_login_at)}</td>
+                    <td>
+                      {u.is_active !== false ? (
+                        <span className="badge badge-open">有効</span>
+                      ) : (
+                        <span className="badge badge-cancel">無効</span>
+                      )}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {logs.map((log) => (
-                    <tr key={log.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>{fmtDate(log.created_at)}</td>
-                      <td>{log.user_name || "—"}</td>
-                      <td>{(log as Record<string, unknown>).user_position as string || "—"}</td>
-                      <td>{(log as Record<string, unknown>).user_email as string || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {totalPages > 1 && (
-              <div className="pagination">
-                <span className="muted" style={{ fontSize: 12 }}>
-                  全{total}件 / {page}ページ目
-                </span>
-                <div className="pagination-buttons">
-                  <button
-                    className="btn btn-secondary btn-sm pagination-page"
-                    disabled={page <= 1}
-                    onClick={() => load(page - 1)}
-                  >
-                    前へ
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-sm pagination-page"
-                    disabled={page >= totalPages}
-                    onClick={() => load(page + 1)}
-                  >
-                    次へ
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
