@@ -24,7 +24,6 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         )
     request.session["user_id"] = user.id
     user.last_login_at = utcnow()
-    log_operation(db, user=user, action="login", request=request)
     db.commit()
     return user
 
