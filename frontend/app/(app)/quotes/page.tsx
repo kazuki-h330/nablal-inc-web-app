@@ -1119,7 +1119,7 @@ export default function QuotesPage() {
             {detailQuote ? (
               <a
                 className="btn btn-secondary"
-                href={`/quotes/print/?id=${detailQuote.id}`}
+                href={`/quotes/print?id=${detailQuote.id}`}
                 target="_blank"
                 rel="noreferrer"
               >

@@ -608,7 +608,7 @@ export default function InvoicesPage() {
                           <div className="table-actions">
                             <a
                               className="btn btn-secondary btn-sm"
-                              href={`/invoices/print/?id=${invoice.id}`}
+                              href={`/invoices/print?id=${invoice.id}`}
                               target="_blank"
                               rel="noreferrer"
                               onClick={(event) => event.stopPropagation()}

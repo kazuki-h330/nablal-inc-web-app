@@ -407,7 +407,7 @@ export default function SalesDataPage() {
                           <div className="table-actions">
                             <a
                               className="btn btn-secondary btn-sm"
-                              href={`/sales/print/?id=${row.id}`}
+                              href={`/sales/print?id=${row.id}`}
                               target="_blank"
                               rel="noreferrer"
                               onClick={(event) => event.stopPropagation()}
