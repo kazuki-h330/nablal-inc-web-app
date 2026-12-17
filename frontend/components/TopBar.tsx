@@ -25,7 +25,7 @@ const PATH_LABELS: Record<string, string> = {
   "/items": "品名マスタ",
   "/data": "データ更新",
   "/logs": "操作ログ",
-  "/settings": "設定",
+  "/settings": "システム設定",
   "/deliveries": "納品",
   "/reports": "レポート",
   "/monthly": "月次管理",

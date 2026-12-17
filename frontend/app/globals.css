@@ -94,12 +94,7 @@ textarea {
 }
 
 .sidebar-label {
-  padding: 0 12px 14px;
-  color: var(--sidebar-muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  display: none;
 }
 
 .nav {
@@ -155,12 +150,30 @@ textarea {
 }
 
 .nav-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: 9px;
   color: #4b453c;
   font-size: 14px;
   text-decoration: none;
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.nav-link-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--sidebar-muted);
+}
+
+.nav-link.active .nav-link-icon {
+  color: var(--primary);
 }
 
 .nav-link:hover {
@@ -180,7 +193,9 @@ textarea {
 
 .nav-desc {
   display: none;
-  margin-top: 2px;
+  width: 100%;
+  margin-top: -4px;
+  padding-left: 30px;
   color: var(--sidebar-muted);
   font-size: 10.5px;
   font-weight: 400;

@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import type { OperationLog } from "@/lib/types";
 
 const ACTION_LABELS: Record<string, string> = {
+  login: "ログイン",
   create_quote: "見積作成",
   update_quote: "見積更新",
   delete_quote: "見積削除",

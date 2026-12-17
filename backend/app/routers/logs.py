@@ -52,3 +52,19 @@ def list_action_types(
 ) -> list[str]:
     rows = db.query(OperationLog.action).distinct().order_by(OperationLog.action).all()
     return [r[0] for r in rows]
+
+
+@router.get("/login-history")
+def login_history(
+    limit: int = Query(default=100, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    q = db.query(OperationLog).filter(OperationLog.action == "login")
+    total = q.count()
+    items = q.order_by(OperationLog.created_at.desc()).offset(offset).limit(limit).all()
+    return {
+        "items": [OperationLogRead.model_validate(i) for i in items],
+        "total": total,
+    }
