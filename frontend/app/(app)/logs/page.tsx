@@ -63,10 +63,20 @@ function pageNumbers(current: number, total: number): number[] {
   return pages;
 }
 
+const ACTION_CATEGORIES: { label: string; actions: string[] }[] = [
+  { label: "見積", actions: ["create_quote", "update_quote", "delete_quote", "convert_quote_to_order"] },
+  { label: "受注", actions: ["create_order", "update_order", "delete_order"] },
+  { label: "納品", actions: ["create_delivery", "delete_delivery"] },
+  { label: "請求書", actions: ["create_invoice", "update_invoice", "delete_invoice"] },
+  { label: "売上", actions: ["create_sales", "update_sales", "delete_sales"] },
+  { label: "AI見積", actions: ["ai_analyze", "ai_estimate"] },
+  { label: "ユーザー管理", actions: ["create_user", "update_user", "reset_password", "change_password"] },
+  { label: "その他", actions: ["data_import"] },
+];
+
 export default function LogsPage() {
   const router = useRouter();
   const [logs, setLogs] = useState<OperationLog[]>([]);
-  const [actions, setActions] = useState<string[]>([]);
   const [action, setAction] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -97,7 +107,6 @@ export default function LogsPage() {
 
   useEffect(() => {
     load(1);
-    apiFetch<string[]>("/logs/actions").then(setActions).catch(() => {});
   }, []);
 
   function search() {
@@ -137,10 +146,14 @@ export default function LogsPage() {
           <div className="search-bar">
             <select value={action} onChange={(e) => setAction(e.target.value)}>
               <option value="">すべての操作</option>
-              {actions.map((a) => (
-                <option key={a} value={a}>
-                  {ACTION_LABELS[a] ?? a}
-                </option>
+              {ACTION_CATEGORIES.map((cat) => (
+                <optgroup key={cat.label} label={cat.label}>
+                  {cat.actions.map((a) => (
+                    <option key={a} value={a}>
+                      {ACTION_LABELS[a] ?? a}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             <input

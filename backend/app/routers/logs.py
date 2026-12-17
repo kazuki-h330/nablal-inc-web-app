@@ -50,7 +50,7 @@ def list_action_types(
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> list[str]:
-    rows = db.query(OperationLog.action).distinct().order_by(OperationLog.action).all()
+    rows = db.query(OperationLog.action).filter(OperationLog.action != "login").distinct().order_by(OperationLog.action).all()
     return [r[0] for r in rows]
 
 
