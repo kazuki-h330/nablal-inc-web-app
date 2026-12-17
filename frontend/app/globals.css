@@ -1103,11 +1103,11 @@ tbody tr:hover {
 }
 
 .calc-table th:nth-child(1) {
-  width: 78px;
+  width: 104px;
 }
 
 .calc-table th:nth-child(2) {
-  width: 118px;
+  width: 140px;
 }
 
 .calc-table th:nth-child(3) {
@@ -1125,9 +1125,22 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-.calc-table .calc-process-name {
+/* Narrow table cells: smaller arrow and padding than the global select, same height as the inputs. */
+.calc-table select {
+  width: 100%;
   min-width: 0;
-  width: 64px;
+  padding: 6px 20px 6px 6px;
+  border-radius: 6px;
+  background-position: right 5px center;
+  background-size: 10px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.calc-table .calc-process-name {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
 .calc-process-pair {
@@ -1141,11 +1154,17 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-.calc-table input.calc-sub,
-.calc-table select.calc-sub {
+.calc-table input.calc-sub {
   width: 34px;
   padding: 4px 2px;
   text-align: center;
+}
+
+.calc-table select.calc-sub {
+  flex: 0 0 40px;
+  width: 40px;
+  padding: 6px 15px 6px 5px;
+  background-position: right 3px center;
 }
 
 .calc-setup-cell {
@@ -1373,7 +1392,8 @@ tbody tr:hover {
 
 @media (max-width: 1000px) {
   .calc-layout {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): the 900px process table scrolls inside its wrapper instead of widening the dialog. */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .calc-total {
@@ -3741,7 +3761,7 @@ tbody tr:hover {
 
 @media (max-width: 1100px) {
   .quote3d-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .quote3d-side,
@@ -3799,6 +3819,16 @@ tbody tr:hover {
 .quote3d-table select {
   padding: 4px 5px;
   font-size: 11px;
+}
+
+/* Compact forms above set a small right padding; keep room so long values don't run under the arrow. */
+.calc-conditions .field select,
+.invoice-form .field select,
+.quote3d-form .field select {
+  padding-right: 24px;
+  background-position: right 7px center;
+  background-size: 10px;
+  text-overflow: ellipsis;
 }
 
 .ledger-table {

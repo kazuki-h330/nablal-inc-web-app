@@ -61,7 +61,7 @@ export default function Sidebar() {
     <aside className="sidebar">
       <Link href="/dashboard" className="sidebar-brand" aria-label="Nablal ホーム">
         <img src="/nablal-logo.png" alt="Nablal Inc." width={900} height={157} />
-        <span className="sidebar-brand-sub">Phase1 管理システム</span>
+        <span className="sidebar-brand-sub">業務管理システム</span>
       </Link>
 
       <nav className="nav" aria-label="メインメニュー">

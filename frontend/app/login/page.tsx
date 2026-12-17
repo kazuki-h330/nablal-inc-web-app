@@ -54,7 +54,7 @@ export default function LoginPage() {
         </aside>
 
         <div className="login-card">
-          <p className="login-eyebrow">Phase1 管理システム</p>
+          <p className="login-eyebrow">業務管理システム</p>
           <h1 className="login-title">ログイン</h1>
           <p className="login-sub">アカウント情報を入力してください。</p>
 

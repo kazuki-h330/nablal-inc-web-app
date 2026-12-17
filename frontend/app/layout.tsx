@@ -11,9 +11,9 @@ const notoSansJP = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: "Phase1 管理システム | Nablal",
+  title: "業務管理システム | Nablal",
   description: "見積・受注・納品・請求を管理する業務システム",
-  applicationName: "Phase1 管理システム",
+  applicationName: "Nablal 業務管理システム",
   icons: {
     icon: [
       { url: "/favicon.ico" },
