@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Customer, Delivery, DeliveryLine, Order, OrderLine, SalesRecord
+from ..models import Customer, Delivery, DeliveryLine, Order, OrderLine, SalesRecord, User
 from ..naming import customer_display_name
+from ..operation_log import log_operation
 from ..schemas import DeliveryCreate, DeliveryRead
 
 router = APIRouter(
@@ -116,7 +117,7 @@ def list_deliveries(q: str | None = None, db: Session = Depends(get_db)) -> list
 
 
 @router.post("", response_model=DeliveryRead, status_code=status.HTTP_201_CREATED)
-def create_delivery(payload: DeliveryCreate, db: Session = Depends(get_db)) -> Delivery:
+def create_delivery(payload: DeliveryCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Delivery:
     order = db.get(Order, payload.order_id)
     if not order:
         raise HTTPException(status_code=404, detail="受注が見つかりません。")
@@ -185,6 +186,7 @@ def create_delivery(payload: DeliveryCreate, db: Session = Depends(get_db)) -> D
             )
         )
     update_order_status(order)
+    log_operation(db, user=current_user, action="create_delivery", target_type="delivery", target_id=delivery.id, target_label=delivery.delivery_no, request=request)
     db.commit()
     db.refresh(delivery)
     return delivery
@@ -199,7 +201,7 @@ def get_delivery(delivery_id: int, db: Session = Depends(get_db)) -> Delivery:
 
 
 @router.delete("/{delivery_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_delivery(delivery_id: int, db: Session = Depends(get_db)) -> None:
+def delete_delivery(delivery_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> None:
     delivery = db.get(Delivery, delivery_id)
     if not delivery:
         raise HTTPException(status_code=404, detail="納品記録が見つかりません。")
@@ -220,6 +222,7 @@ def delete_delivery(delivery_id: int, db: Session = Depends(get_db)) -> None:
             else:
                 sales.delivery_line_id = None
 
+    log_operation(db, user=current_user, action="delete_delivery", target_type="delivery", target_id=delivery.id, target_label=delivery.delivery_no, request=request)
     db.delete(delivery)
     update_order_status(order)
     db.commit()

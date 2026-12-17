@@ -1,13 +1,14 @@
 from datetime import date
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Customer, Delivery, Item, Order, OrderLine, Quote, QuoteLine
+from ..models import Customer, Delivery, Item, Order, OrderLine, Quote, QuoteLine, User
+from ..operation_log import log_operation
 from ..schemas import OrderRead, QuoteCreate, QuoteRead, QuoteUpdate
 from .orders import next_order_no
 
@@ -165,7 +166,7 @@ def list_quotes(
 
 
 @router.post("", response_model=QuoteRead, status_code=status.HTTP_201_CREATED)
-def create_quote(payload: QuoteCreate, db: Session = Depends(get_db)) -> Quote:
+def create_quote(payload: QuoteCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Quote:
     validate_customer(db, payload.customer_id)
     lines = build_lines(db, payload.lines)
     project_name = payload.project_name
@@ -212,6 +213,7 @@ def create_quote(payload: QuoteCreate, db: Session = Depends(get_db)) -> Quote:
     db.add(quote)
     db.flush()
     ensure_order_for_quote(quote, db)
+    log_operation(db, user=current_user, action="create_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, request=request)
     db.commit()
     db.refresh(quote)
     return quote
@@ -226,7 +228,7 @@ def get_quote(quote_id: int, db: Session = Depends(get_db)) -> Quote:
 
 
 @router.put("/{quote_id}", response_model=QuoteRead)
-def update_quote(quote_id: int, payload: QuoteUpdate, db: Session = Depends(get_db)) -> Quote:
+def update_quote(quote_id: int, payload: QuoteUpdate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Quote:
     quote = db.get(Quote, quote_id)
     if not quote:
         raise HTTPException(status_code=404, detail="見積が見つかりません。")
@@ -269,22 +271,24 @@ def update_quote(quote_id: int, payload: QuoteUpdate, db: Session = Depends(get_
                 db.delete(linked)
             else:
                 linked.status = "cancelled"
+    log_operation(db, user=current_user, action="update_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, request=request)
     db.commit()
     db.refresh(quote)
     return quote
 
 
 @router.delete("/{quote_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_quote(quote_id: int, db: Session = Depends(get_db)) -> None:
+def delete_quote(quote_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> None:
     quote = db.get(Quote, quote_id)
     if not quote:
         raise HTTPException(status_code=404, detail="見積が見つかりません。")
+    log_operation(db, user=current_user, action="delete_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, request=request)
     db.delete(quote)
     db.commit()
 
 
 @router.post("/{quote_id}/convert-to-order", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
-def convert_quote_to_order(quote_id: int, db: Session = Depends(get_db)) -> Order:
+def convert_quote_to_order(quote_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Order:
     quote = db.get(Quote, quote_id)
     if not quote:
         raise HTTPException(status_code=404, detail="見積が見つかりません。")
@@ -294,6 +298,7 @@ def convert_quote_to_order(quote_id: int, db: Session = Depends(get_db)) -> Orde
     order = ensure_order_for_quote(quote, db)
     if order is None:
         raise HTTPException(status_code=400, detail="受注に転記できませんでした。")
+    log_operation(db, user=current_user, action="convert_quote_to_order", target_type="order", target_id=order.id, target_label=order.order_no, detail=f"見積 {quote.quote_no} → 受注転記", request=request)
     db.commit()
     db.refresh(order)
     return order

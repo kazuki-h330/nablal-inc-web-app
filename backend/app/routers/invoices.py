@@ -2,13 +2,14 @@ from datetime import date
 import calendar
 import unicodedata
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Customer, Invoice, InvoiceLine, SalesRecord
+from ..models import Customer, Invoice, InvoiceLine, SalesRecord, User
+from ..operation_log import log_operation
 from ..schemas import (
     InvoiceCreate,
     InvoiceRead,
@@ -247,7 +248,7 @@ def sales_lines(
 
 
 @router.post("", response_model=InvoiceRead, status_code=status.HTTP_201_CREATED)
-def create_invoice(payload: InvoiceCreate, db: Session = Depends(get_db)) -> Invoice:
+def create_invoice(payload: InvoiceCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Invoice:
     validate_customer(db, payload.customer_id)
     lines = build_lines(payload.lines)
     subtotal, tax_amount, total = totals(lines, payload.tax_rate, payload.rounding)
@@ -275,6 +276,7 @@ def create_invoice(payload: InvoiceCreate, db: Session = Depends(get_db)) -> Inv
     db.add(invoice)
     db.flush()
     link_sales_records(invoice, db)
+    log_operation(db, user=current_user, action="create_invoice", target_type="invoice", target_id=invoice.id, target_label=invoice.invoice_no, request=request)
     db.commit()
     db.refresh(invoice)
     return invoice
@@ -292,7 +294,9 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db)) -> Invoice:
 def update_invoice(
     invoice_id: int,
     payload: InvoiceUpdate,
+    request: Request,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> Invoice:
     invoice = db.get(Invoice, invoice_id)
     if not invoice:
@@ -320,16 +324,18 @@ def update_invoice(
     unlink_sales_records(invoice.id, db)
     link_sales_records(invoice, db)
 
+    log_operation(db, user=current_user, action="update_invoice", target_type="invoice", target_id=invoice.id, target_label=invoice.invoice_no, request=request)
     db.commit()
     db.refresh(invoice)
     return invoice
 
 
 @router.delete("/{invoice_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_invoice(invoice_id: int, db: Session = Depends(get_db)) -> None:
+def delete_invoice(invoice_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> None:
     invoice = db.get(Invoice, invoice_id)
     if not invoice:
         raise HTTPException(status_code=404, detail="請求書が見つかりません。")
+    log_operation(db, user=current_user, action="delete_invoice", target_type="invoice", target_id=invoice.id, target_label=invoice.invoice_no, request=request)
     unlink_sales_records(invoice.id, db)
     db.delete(invoice)
     db.commit()

@@ -1,12 +1,13 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine
+from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, User
+from ..operation_log import log_operation
 from ..schemas import OrderCreate, OrderRead, OrderUpdate
 from .deliveries import next_delivery_no
 
@@ -119,7 +120,7 @@ def list_orders(
 
 
 @router.post("", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
-def create_order(payload: OrderCreate, db: Session = Depends(get_db)) -> Order:
+def create_order(payload: OrderCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Order:
     validate_customer(db, payload.customer_id)
     lines = build_lines(db, payload.lines)
     project_name = payload.project_name
@@ -146,6 +147,7 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)) -> Order:
     db.flush()
     if order.status == "completed":
         complete_order(db, order)
+    log_operation(db, user=current_user, action="create_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
     db.commit()
     db.refresh(order)
     return order
@@ -160,7 +162,7 @@ def get_order(order_id: int, db: Session = Depends(get_db)) -> Order:
 
 
 @router.put("/{order_id}", response_model=OrderRead)
-def update_order(order_id: int, payload: OrderUpdate, db: Session = Depends(get_db)) -> Order:
+def update_order(order_id: int, payload: OrderUpdate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Order:
     order = db.get(Order, order_id)
     if not order:
         raise HTTPException(status_code=404, detail="受注が見つかりません。")
@@ -195,13 +197,14 @@ def update_order(order_id: int, payload: OrderUpdate, db: Session = Depends(get_
     if order.status == "completed":
         complete_order(db, order)
 
+    log_operation(db, user=current_user, action="update_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
     db.commit()
     db.refresh(order)
     return order
 
 
 @router.delete("/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_order(order_id: int, db: Session = Depends(get_db)) -> None:
+def delete_order(order_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> None:
     order = db.get(Order, order_id)
     if not order:
         raise HTTPException(status_code=404, detail="受注が見つかりません。")
@@ -210,5 +213,6 @@ def delete_order(order_id: int, db: Session = Depends(get_db)) -> None:
             status_code=400,
             detail="納品記録があるため削除できません。先に納品記録を削除してください。",
         )
+    log_operation(db, user=current_user, action="delete_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
     db.delete(order)
     db.commit()

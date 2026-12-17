@@ -2,14 +2,15 @@ from collections import Counter, defaultdict
 from datetime import date
 import unicodedata
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..cache import get_cache, set_cache
 from ..database import get_db
-from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, Quote, SalesRecord
+from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, Quote, SalesRecord, User
+from ..operation_log import log_operation
 from ..naming import customer_display_name, customer_name_keys
 from ..order_numbers import split_customer_order_no
 from ..schemas import (
@@ -558,7 +559,7 @@ def apply_manual_sales_to_order(
 
 
 @router.post("/sales", response_model=SalesRecordRead, status_code=201)
-def create_sales(payload: SalesRecordCreate, db: Session = Depends(get_db)) -> SalesRecord:
+def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> SalesRecord:
     customer = (
         db.query(Customer)
         .filter(
@@ -605,6 +606,8 @@ def create_sales(payload: SalesRecordCreate, db: Session = Depends(get_db)) -> S
     apply_manual_sales_to_order(
         db, customer, payload.item_name, payload.quantity, payload.completion_date
     )
+    db.flush()
+    log_operation(db, user=current_user, action="create_sales", target_type="sales", target_id=record.id, target_label=payload.item_name, request=request)
     db.commit()
     db.refresh(record)
     return record
@@ -816,7 +819,7 @@ def get_sales_record(record_id: int, db: Session = Depends(get_db)) -> SalesReco
 
 @router.put("/sales/record/{record_id}", response_model=SalesRecordRead)
 def update_sales_record(
-    record_id: int, payload: SalesRecordUpdate, db: Session = Depends(get_db)
+    record_id: int, payload: SalesRecordUpdate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> SalesRecord:
     record = db.get(SalesRecord, record_id)
     if not record:
@@ -826,13 +829,14 @@ def update_sales_record(
         setattr(record, key, value)
     if "total" not in data and ("quantity" in data or "unit_price" in data):
         record.total = (record.quantity or 0) * (record.unit_price or 0)
+    log_operation(db, user=current_user, action="update_sales", target_type="sales", target_id=record.id, target_label=record.item_name, request=request)
     db.commit()
     db.refresh(record)
     return record
 
 
 @router.delete("/sales/record/{record_id}", status_code=204)
-def delete_sales_record(record_id: int, db: Session = Depends(get_db)) -> None:
+def delete_sales_record(record_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> None:
     record = db.get(SalesRecord, record_id)
     if not record:
         raise HTTPException(status_code=404, detail="売上明細が見つかりません。")
@@ -854,6 +858,7 @@ def delete_sales_record(record_id: int, db: Session = Depends(get_db)) -> None:
             if delivery and not delivery.lines:
                 db.delete(delivery)
 
+    log_operation(db, user=current_user, action="delete_sales", target_type="sales", target_id=record.id, target_label=record.item_name, request=request)
     db.delete(record)
     db.commit()
 

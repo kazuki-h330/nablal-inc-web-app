@@ -2,7 +2,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy import or_
@@ -13,7 +13,8 @@ from ..ai_similarity import find_candidates, pricing_stats
 from ..auth import get_current_user
 from ..config import settings
 from ..database import get_db
-from ..models import AiDrawing, Customer, Item, Quote
+from ..models import AiDrawing, Customer, Item, Quote, User
+from ..operation_log import log_operation
 
 router = APIRouter(
     prefix="/ai-quote",
@@ -210,11 +211,13 @@ def ai_status(db: Session = Depends(get_db)) -> AiStatus:
 
 @router.post("/analyze", status_code=status.HTTP_201_CREATED)
 async def analyze_drawing(
+    request: Request,
     file: UploadFile = File(...),
     customer_id: int | None = Form(None),
     quantity: int | None = Form(None),
     notes: str | None = Form(None),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
     """Step 1: read a new drawing and find similar past records."""
     validate_customer(db, customer_id)
@@ -247,6 +250,7 @@ async def analyze_drawing(
     db.add(drawing)
     db.flush()
     refresh_candidates(db, drawing)
+    log_operation(db, user=current_user, action="ai_analyze", target_type="ai_drawing", target_id=drawing.id, target_label=drawing.file_name, request=request)
     db.commit()
     db.refresh(drawing)
     return detail(drawing)
@@ -255,8 +259,10 @@ async def analyze_drawing(
 @router.post("/analyses/{drawing_id}/estimate")
 async def estimate_drawing(
     drawing_id: int,
+    request: Request,
     file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
     """Step 2: draft quote conditions, process hours and a price range."""
     drawing = get_drawing(db, drawing_id)
@@ -300,6 +306,7 @@ async def estimate_drawing(
     drawing.usage_json = json.dumps([*drawing.usage, {"step": "estimate", **usage}])
     drawing.estimate_json = json.dumps(result, ensure_ascii=False)
     drawing.model = usage.get("model") or drawing.model
+    log_operation(db, user=current_user, action="ai_estimate", target_type="ai_drawing", target_id=drawing.id, target_label=drawing.file_name, request=request)
     db.commit()
     db.refresh(drawing)
     return detail(drawing)

@@ -24,7 +24,6 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         )
     request.session["user_id"] = user.id
     user.last_login_at = utcnow()
-    log_operation(db, user=user, action="login", request=request)
     db.commit()
     return user
 
@@ -35,8 +34,6 @@ def logout(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, bool]:
-    log_operation(db, user=user, action="logout", request=request)
-    db.commit()
     request.session.clear()
     return {"ok": True}
 

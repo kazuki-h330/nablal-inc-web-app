@@ -3118,6 +3118,16 @@ tbody tr:hover {
   color: var(--muted);
 }
 
+.log-row-clickable:hover {
+  background: var(--primary-soft);
+}
+
+.log-target-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .drilldown-summary {
   display: flex;
   gap: 24px;
