@@ -212,7 +212,7 @@ L加工の見積案を作成します。AIには Anthropic 社の Claude を使�
 | `AI_QUOTE_MODEL` | 使用するモデル | `claude-opus-5-5` |
 | `AI_QUOTE_MAX_UPLOAD_MB` | 図面ファイルの上限サイズ（MB） | `4` |
 
-- Vercel / Render では、各サービスの Environment Variables に設定して再デプロイします。APIキーはリポジトリに書かないでください。
+- Vercel では、プロジェクトの Environment Variables に設定して再デプロイします。APIキーはリポジトリに書かないでください。
 - Vercel はアップロードの上限が約4.5MBのため、`AI_QUOTE_MAX_UPLOAD_MB` は4以下にしてください。
 - 見積案の作成に使う図面は5ページまでです。長いPDFは必要なページだけを保存して選択してください。
 - 費用の目安：1図面（解析＋見積案）あたり およそ0.2〜0.6ドルです（図面の大きさ・ページ数で変わります）。
@@ -363,9 +363,10 @@ npm run dev
 
 | 項目 | 内容 |
 |---|---|
+| URL | <https://nablal-inc-web-app.vercel.app> |
+| 画面・API | Vercel（GitHub の `main` に push すると自動デプロイ） |
+| API の実行場所 | シンガポール（`sin1`）。`vercel.json` の `regions` で指定 |
 | DB | Neon（AWS Singapore / PostgreSQL 18 / 無料プラン） |
-| API（Vercel） | シンガポール（`sin1`）で実行。`vercel.json` の `regions` で指定 |
-| Render | 同じ Neon DB を使用（サーバーは米国 Oregon） |
 
 - `DATABASE_URL` は Neon の「Connection pooling」の接続文字列を使い、先頭を `postgresql+psycopg://` にします。
 - DB と API は同じ地域に置いてください。離れると、1回のクエリごとに通信待ちが発生して画面が遅くなります。
