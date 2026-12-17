@@ -23,7 +23,7 @@ def list_logs(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    q = db.query(OperationLog)
+    q = db.query(OperationLog).filter(OperationLog.action != "login")
 
     if current_user.role == "staff":
         q = q.filter(OperationLog.user_id == current_user.id)
