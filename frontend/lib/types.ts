@@ -3,6 +3,23 @@ export type User = {
   email: string;
   name: string;
   role: string;
+  position?: string | null;
+  is_active?: boolean;
+  last_login_at?: string | null;
+  created_at?: string;
+};
+
+export type OperationLog = {
+  id: number;
+  user_id: number | null;
+  user_name: string;
+  action: string;
+  target_type: string | null;
+  target_id: number | null;
+  target_label: string | null;
+  detail: string | null;
+  ip_address: string | null;
+  created_at: string;
 };
 
 export type Customer = {

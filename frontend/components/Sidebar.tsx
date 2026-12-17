@@ -1,11 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-
-import { apiFetch } from "@/lib/api";
-import type { User } from "@/lib/types";
+import { usePathname } from "next/navigation";
 
 const NAV = [
   { href: "/dashboard", label: "ホーム", description: "売上と受注の状況を確認" },
@@ -18,27 +14,11 @@ const NAV = [
   { href: "/customers", label: "顧客マスタ", description: "顧客の一覧・検索・登録" },
   { href: "/items", label: "品名マスタ", description: "リピート品の品名・単価を管理" },
   { href: "/data", label: "データ更新", description: "Excelファイルの取り込みとバックアップ" },
+  { href: "/logs", label: "操作ログ", description: "システム操作の記録と履歴" },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  useEffect(() => {
-    apiFetch<User>("/auth/me").then(setUser).catch(() => setUser(null));
-  }, []);
-
-  async function logout() {
-    setLoggingOut(true);
-    try {
-      await apiFetch("/auth/logout", { method: "POST" });
-    } finally {
-      router.replace("/login");
-      router.refresh();
-    }
-  }
 
   return (
     <aside className="sidebar">
@@ -64,16 +44,6 @@ export default function Sidebar() {
           );
         })}
       </nav>
-
-      <div className="sidebar-footer">
-        <div className="user-box">
-          <div className="user-name">{user?.name ?? "—"}</div>
-          <div className="user-role">{user?.role === "admin" ? "管理者" : user?.role ?? ""}</div>
-        </div>
-        <button className="logout-btn" type="button" onClick={logout} disabled={loggingOut}>
-          {loggingOut ? "ログアウト中..." : "ログアウト"}
-        </button>
-      </div>
     </aside>
   );
 }

@@ -192,49 +192,338 @@ textarea {
   display: block;
 }
 
-.sidebar-footer {
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+/* ---- TopBar ---- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
-.user-box {
-  padding: 4px 12px 10px;
+.topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.user-name {
+.topbar-crumb {
+  color: var(--muted);
   font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.12s;
+}
+
+.topbar-crumb:hover {
+  color: var(--primary);
+}
+
+.topbar-crumb-current {
+  color: var(--text);
   font-weight: 600;
 }
 
-.user-role {
-  margin-top: 1px;
-  color: var(--sidebar-muted);
-  font-size: 11px;
+.topbar-crumb-current:hover {
+  color: var(--text);
 }
 
-.logout-btn {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  background: transparent;
-  color: var(--sidebar-text);
+.topbar-crumb-sep-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.topbar-crumb-sep {
+  margin: 0 8px;
+  color: var(--border-strong);
   font-size: 13px;
+}
+
+.topbar-right {
+  position: relative;
+}
+
+.topbar-user-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
 
-.logout-btn:hover {
+.topbar-user-btn:hover,
+.topbar-user-btn[aria-expanded="true"] {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.topbar-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.topbar-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.topbar-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.topbar-role-admin {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.topbar-role-manager {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.topbar-role-staff {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.topbar-chevron {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.topbar-user-btn[aria-expanded="true"] .topbar-chevron {
+  transform: rotate(180deg);
+}
+
+.topbar-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 230px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.topbar-dropdown-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 8px;
+}
+
+.topbar-dropdown-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.topbar-dropdown-position {
+  color: var(--sidebar-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.topbar-dropdown-email {
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.topbar-dropdown-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+.topbar-dropdown-item {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.topbar-dropdown-item:hover {
+  background: var(--surface-2);
+}
+
+.topbar-dropdown-logout {
+  color: var(--danger);
+}
+
+.topbar-dropdown-logout:hover {
+  background: var(--danger-soft);
+}
+
+/* ---- Settings user cards ---- */
+.settings-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-user-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.settings-user-card:hover {
   border-color: var(--border-strong);
+}
+
+.settings-user-inactive {
+  opacity: 0.6;
+}
+
+.settings-user-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.topbar-avatar-admin {
+  background: var(--primary);
+}
+
+.topbar-avatar-manager {
+  background: var(--warning);
+}
+
+.topbar-avatar-staff {
+  background: var(--success);
+}
+
+.settings-user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-user-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.settings-user-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings-user-position {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings-user-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+
+.settings-user-email {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-user-login {
+  color: var(--sidebar-muted);
+  font-size: 11px;
+}
+
+.settings-user-expand {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.settings-user-expand.open {
+  transform: rotate(180deg);
+}
+
+.settings-user-actions {
+  padding: 0 20px 16px;
+  border-top: 1px solid var(--border);
+  margin-top: 0;
+}
+
+.settings-user-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0eae0;
+}
+
+.settings-user-action-row:last-child {
+  border-bottom: none;
+}
+
+.settings-user-action-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 80px;
+}
+
+.main-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  margin-left: 236px;
+  display: flex;
+  flex-direction: column;
 }
 
 .main {
   flex: 1;
   min-width: 0;
-  min-height: 100vh;
-  margin-left: 236px;
   padding: 36px 44px 72px;
 }
 
@@ -2966,12 +3255,15 @@ tbody tr:hover {
     display: none;
   }
 
-  .sidebar-footer {
+  .topbar {
     display: none;
   }
 
-  .main {
+  .main-area {
     margin-left: 0;
+  }
+
+  .main {
     padding: 24px 16px 48px;
   }
 

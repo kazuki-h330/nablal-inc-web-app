@@ -23,6 +23,7 @@ from .routers import (
     imports,
     invoices,
     items,
+    logs,
     monthly,
     orders,
     quotes,
@@ -119,6 +120,10 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "ai_drawings": [
         ("source_page", "INTEGER"),
     ],
+    "users": [
+        ("position", "VARCHAR(200)"),
+        ("last_login_at", "TIMESTAMPTZ"),
+    ],
 }
 
 
@@ -179,6 +184,7 @@ app.include_router(invoices.router, prefix="/api")
 app.include_router(monthly.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
 app.include_router(imports.router, prefix="/api")
+app.include_router(logs.router, prefix="/api")
 app.include_router(ai_quote.router, prefix="/api")
 
 

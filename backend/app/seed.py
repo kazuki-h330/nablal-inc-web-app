@@ -6,6 +6,16 @@ from .database import SessionLocal
 from .models import Customer, Item, Order, OrderLine, Quote, QuoteLine, User
 
 
+SEED_USERS = [
+    {
+        "email": "murao1995@gmail.com",
+        "name": "村尾 祐介",
+        "password": "GV2WYTTHG42",
+        "role": "admin",
+    },
+]
+
+
 def seed() -> None:
     db = SessionLocal()
     try:
@@ -18,6 +28,18 @@ def seed() -> None:
                     role="admin",
                 )
             )
+            db.flush()
+
+        for su in SEED_USERS:
+            if not db.query(User).filter(User.email == su["email"]).first():
+                db.add(
+                    User(
+                        email=su["email"],
+                        name=su["name"],
+                        password_hash=hash_password(su["password"]),
+                        role=su["role"],
+                    )
+                )
 
         customers: list[Customer] = db.query(Customer).order_by(Customer.id).all()
         if not customers:

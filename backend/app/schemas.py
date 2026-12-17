@@ -13,6 +13,49 @@ class UserRead(BaseModel):
     email: str
     name: str
     role: str
+    position: str | None = None
+    is_active: bool = True
+    last_login_at: datetime | None = None
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserCreateAdmin(BaseModel):
+    email: str = Field(min_length=1, max_length=255)
+    name: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=6)
+    role: str = Field(default="staff", pattern=r"^(admin|manager|staff)$")
+    position: str | None = Field(default=None, max_length=200)
+
+
+class UserUpdateAdmin(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    role: str | None = Field(default=None, pattern=r"^(admin|manager|staff)$")
+    position: str | None = Field(default=None, max_length=200)
+    is_active: bool | None = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=6)
+
+
+class PasswordReset(BaseModel):
+    new_password: str = Field(min_length=6)
+
+
+class OperationLogRead(BaseModel):
+    id: int
+    user_id: int | None
+    user_name: str
+    action: str
+    target_type: str | None
+    target_id: int | None
+    target_label: str | None
+    detail: str | None
+    ip_address: str | None
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 

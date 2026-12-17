@@ -3,7 +3,7 @@ from io import BytesIO
 from pathlib import Path
 import tempfile
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from ..auth import get_current_user, require_admin
 from ..database import get_db
 from ..import_service import ImportErrorJP, build_backup, run_import
 from ..models import User
+from ..operation_log import log_operation
 
 router = APIRouter(
     prefix="/imports",
@@ -47,6 +48,7 @@ async def save_upload(upload: UploadFile | None, folder: Path, label: str) -> Pa
 
 @router.post("/run")
 async def upload_and_import(
+    request: Request,
     customer_file: UploadFile | None = File(default=None),
     item_file: UploadFile | None = File(default=None),
     order_file: UploadFile | None = File(default=None),
@@ -85,9 +87,19 @@ async def upload_and_import(
                 detail="取り込み中にエラーが発生しました。ファイルの内容を確認してください。",
             ) from exc
 
+    file_names = [path.name for path in paths.values() if path]
+    log_operation(
+        db,
+        user=user,
+        action="data_import",
+        detail=", ".join(file_names),
+        request=request,
+    )
+    db.commit()
+
     return {
         "summary": summary,
-        "files": [path.name for path in paths.values() if path],
+        "files": file_names,
     }
 
 
