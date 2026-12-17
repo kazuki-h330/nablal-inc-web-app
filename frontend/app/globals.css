@@ -232,7 +232,8 @@ select:focus {
   top: 0;
   left: 236px;
   right: 0;
-  z-index: 90;
+  /* Below .modal-overlay (50) so dialogs dim it like the sidebar; above page content (≤10). */
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
