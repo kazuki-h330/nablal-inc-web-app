@@ -314,11 +314,35 @@ select:focus {
   justify-content: center;
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--primary);
   color: #fff;
   font-size: 14px;
   font-weight: 700;
+  overflow: hidden;
+}
+
+/* Profile picture: neutral backing and a hairline edge so light photos keep their shape. */
+.topbar-avatar.topbar-avatar-image {
+  position: relative;
+  background: var(--surface-2);
+}
+
+.topbar-avatar.topbar-avatar-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+}
+
+.topbar-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .topbar-name {
@@ -366,7 +390,7 @@ select:focus {
   top: calc(100% + 6px);
   right: 0;
   z-index: 40;
-  min-width: 230px;
+  min-width: 260px;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -376,9 +400,18 @@ select:focus {
 
 .topbar-dropdown-header {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 12px;
   padding: 10px 12px 8px;
+}
+
+.topbar-dropdown-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .topbar-dropdown-name {
@@ -437,6 +470,37 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* システム設定 > プロフィール */
+.settings-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  max-width: 620px;
+}
+
+.settings-avatar-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-avatar-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .settings-avatar-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .settings-user-card {

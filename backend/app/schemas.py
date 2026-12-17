@@ -14,11 +14,17 @@ class UserRead(BaseModel):
     name: str
     role: str
     position: str | None = None
+    avatar: str | None = None
     is_active: bool = True
     last_login_at: datetime | None = None
     created_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AvatarUpdate(BaseModel):
+    # data:image/(png|jpeg|webp);base64,... or null to remove. Checked in the router.
+    avatar: str | None = Field(default=None, max_length=400_000)
 
 
 class UserCreateAdmin(BaseModel):

@@ -123,6 +123,7 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "users": [
         ("position", "VARCHAR(200)"),
         ("last_login_at", "TIMESTAMPTZ"),
+        ("avatar", "TEXT"),
     ],
 }
 

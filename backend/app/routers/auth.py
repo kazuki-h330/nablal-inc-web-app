@@ -1,3 +1,7 @@
+import base64
+import binascii
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
@@ -6,7 +10,15 @@ from ..database import get_db
 from ..models import User
 from ..operation_log import log_operation
 from ..models import utcnow
-from ..schemas import LoginRequest, PasswordChange, PasswordReset, UserCreateAdmin, UserRead, UserUpdateAdmin
+from ..schemas import (
+    AvatarUpdate,
+    LoginRequest,
+    PasswordChange,
+    PasswordReset,
+    UserCreateAdmin,
+    UserRead,
+    UserUpdateAdmin,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -61,6 +73,55 @@ def change_password(
     log_operation(db, user=user, action="change_password", request=request)
     db.commit()
     return {"ok": True}
+
+
+# ---- profile picture (self) ----
+
+MAX_AVATAR_BYTES = 200_000
+_AVATAR_DATA_URL = re.compile(r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})")
+
+
+def _is_image(kind: str, raw: bytes) -> bool:
+    if kind == "png":
+        return raw.startswith(b"\x89PNG\r\n\x1a\n")
+    if kind == "jpeg":
+        return raw.startswith(b"\xff\xd8\xff")
+    return raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+
+
+def _validated_avatar(value: str) -> str:
+    match = _AVATAR_DATA_URL.fullmatch(value)
+    if not match:
+        raise HTTPException(status_code=400, detail="画像は PNG・JPEG・WebP 形式で送信してください。")
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="画像データを読み込めませんでした。")
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise HTTPException(status_code=400, detail="画像サイズが大きすぎます（200KBまで）。")
+    if not _is_image(match.group(1), raw):
+        raise HTTPException(status_code=400, detail="画像データを読み込めませんでした。")
+    return value
+
+
+@router.put("/me/avatar", response_model=UserRead)
+def update_my_avatar(
+    payload: AvatarUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> User:
+    user.avatar = _validated_avatar(payload.avatar) if payload.avatar else None
+    log_operation(
+        db,
+        user=user,
+        action="update_avatar",
+        detail="設定" if user.avatar else "削除",
+        request=request,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 # ---- user management (admin only) ----

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import UserAvatar from "@/components/UserAvatar";
 import { apiFetch } from "@/lib/api";
+import { USER_UPDATED_EVENT } from "@/lib/avatar";
 import type { User } from "@/lib/types";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -67,6 +69,10 @@ export default function TopBar() {
 
   useEffect(() => {
     apiFetch<User>("/auth/me").then(setUser).catch(() => setUser(null));
+    // システム設定 announces profile changes (e.g. a new picture) so the bar updates without a reload.
+    const onUserUpdated = (event: Event) => setUser((event as CustomEvent<User>).detail);
+    window.addEventListener(USER_UPDATED_EVENT, onUserUpdated);
+    return () => window.removeEventListener(USER_UPDATED_EVENT, onUserUpdated);
   }, []);
 
   useEffect(() => {
@@ -87,7 +93,6 @@ export default function TopBar() {
     }
   }
 
-  const initial = user?.name?.charAt(0) ?? "?";
   const roleLabel = user?.role ? ROLE_LABELS[user.role] ?? user.role : "";
 
   return (
@@ -118,7 +123,7 @@ export default function TopBar() {
           aria-expanded={open}
           aria-haspopup="menu"
         >
-          <span className="topbar-avatar">{initial}</span>
+          <UserAvatar user={user} />
           <span className="topbar-name">{user?.name ?? "—"}</span>
           <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
             {roleLabel}
@@ -131,17 +136,23 @@ export default function TopBar() {
         {open && (
           <div className="topbar-dropdown" role="menu">
             <div className="topbar-dropdown-header">
-              <span className="topbar-dropdown-name">{user?.name}</span>
-              {user?.position && (
-                <span className="topbar-dropdown-position">{user.position}</span>
-              )}
-              <span className="topbar-dropdown-email">{user?.email}</span>
-              <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
-                {roleLabel}
-              </span>
+              <UserAvatar user={user} size={44} />
+              <div className="topbar-dropdown-identity">
+                <span className="topbar-dropdown-name">{user?.name}</span>
+                {user?.position && (
+                  <span className="topbar-dropdown-position">{user.position}</span>
+                )}
+                <span className="topbar-dropdown-email">{user?.email}</span>
+                <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
+                  {roleLabel}
+                </span>
+              </div>
             </div>
             <div className="topbar-dropdown-divider" />
-            <Link href="/settings" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
+            <Link href="/settings?tab=profile" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
+              プロフィール画像
+            </Link>
+            <Link href="/settings?tab=password" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
               パスワード変更
             </Link>
             {user?.role === "admin" && (

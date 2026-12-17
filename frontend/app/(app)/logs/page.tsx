@@ -29,6 +29,7 @@ const ACTION_LABELS: Record<string, string> = {
   update_user: "ユーザー更新",
   reset_password: "パスワードリセット",
   change_password: "パスワード変更",
+  update_avatar: "プロフィール画像変更",
 };
 
 const TARGET_ROUTES: Record<string, string> = {
@@ -70,7 +71,7 @@ const ACTION_CATEGORIES: { label: string; actions: string[] }[] = [
   { label: "請求書", actions: ["create_invoice", "update_invoice", "delete_invoice"] },
   { label: "売上", actions: ["create_sales", "update_sales", "delete_sales"] },
   { label: "AI見積", actions: ["ai_analyze", "ai_estimate"] },
-  { label: "ユーザー管理", actions: ["create_user", "update_user", "reset_password", "change_password"] },
+  { label: "ユーザー管理", actions: ["create_user", "update_user", "reset_password", "change_password", "update_avatar"] },
   { label: "その他", actions: ["data_import"] },
 ];
 

@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
+import UserAvatar from "@/components/UserAvatar";
 import { apiFetch, apiJson } from "@/lib/api";
+import { announceUserUpdated, fileToAvatarDataUrl } from "@/lib/avatar";
 import type { User } from "@/lib/types";
+
+type SettingsTab = "profile" | "password" | "users" | "login-history";
+const SETTINGS_TABS: SettingsTab[] = ["profile", "password", "users", "login-history"];
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "管理者",
@@ -23,24 +29,45 @@ function fmtLogin(iso: string | null | undefined) {
   });
 }
 
+// useSearchParams needs a Suspense boundary, or the production build fails on prerender.
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsContent />
+    </Suspense>
+  );
+}
+
+function SettingsContent() {
   const [user, setUser] = useState<User | null>(null);
-  const [tab, setTab] = useState<"password" | "users" | "login-history">("password");
+  const [tab, setTab] = useState<SettingsTab>("profile");
+  // The top bar menu links here with ?tab=profile or ?tab=password.
+  const tabParam = useSearchParams().get("tab");
 
   useEffect(() => {
     apiFetch<User>("/auth/me").then(setUser).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (tabParam && (SETTINGS_TABS as string[]).includes(tabParam)) setTab(tabParam as SettingsTab);
+  }, [tabParam]);
 
   return (
     <>
       <div className="page-header">
         <div>
           <h1 className="page-title">システム設定</h1>
-          <p className="page-subtitle">アカウント管理・ログイン履歴</p>
+          <p className="page-subtitle">プロフィール・アカウント管理・ログイン履歴</p>
         </div>
       </div>
 
       <div className="report-tabs">
+        <button
+          className={`report-tab${tab === "profile" ? " active" : ""}`}
+          onClick={() => setTab("profile")}
+        >
+          プロフィール
+        </button>
         <button
           className={`report-tab${tab === "password" ? " active" : ""}`}
           onClick={() => setTab("password")}
@@ -63,10 +90,96 @@ export default function SettingsPage() {
         </button>
       </div>
 
+      {tab === "profile" && <ProfileSection user={user} onChange={setUser} />}
       {tab === "password" && <PasswordSection />}
       {tab === "users" && user?.role === "admin" && <UsersSection />}
       {tab === "login-history" && <LoginHistorySection />}
     </>
+  );
+}
+
+function ProfileSection({ user, onChange }: { user: User | null; onChange: (user: User) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function saveAvatar(avatar: string | null) {
+    setSaving(true);
+    try {
+      const updated = await apiJson<User>("/auth/me/avatar", "PUT", { avatar });
+      onChange(updated);
+      announceUserUpdated(updated);
+      setMsg(avatar ? "プロフィール画像を変更しました。" : "プロフィール画像を削除しました。");
+    } catch (e: unknown) {
+      setErr((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow choosing the same file again
+    if (!file) return;
+    setMsg("");
+    setErr("");
+    try {
+      await saveAvatar(await fileToAvatarDataUrl(file));
+    } catch (e: unknown) {
+      setErr((e as Error).message);
+    }
+  }
+
+  async function removeAvatar() {
+    if (!confirm("プロフィール画像を削除しますか？")) return;
+    setMsg("");
+    setErr("");
+    await saveAvatar(null);
+  }
+
+  return (
+    <div className="card">
+      <div className="card-body">
+        <h2 style={{ margin: "0 0 18px", fontSize: 18, fontWeight: 600 }}>プロフィール画像</h2>
+        {msg && <div className="alert alert-info">{msg}</div>}
+        {err && <div className="alert alert-error">{err}</div>}
+        <div className="settings-avatar-row">
+          <UserAvatar user={user} size={96} />
+          <div className="settings-avatar-controls">
+            <div className="settings-avatar-name">
+              {user?.name ?? "—"}
+              {user?.position && <span className="settings-user-position">{user.position}</span>}
+            </div>
+            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+              JPEG・PNG・WebP（15MBまで）。正方形に切り抜いて縮小し、画面右上やアカウント一覧に表示します。
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button
+                className="btn btn-primary btn-sm"
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={saving || !user}
+              >
+                {saving ? "保存中..." : user?.avatar ? "画像を変更" : "画像を選択"}
+              </button>
+              {user?.avatar && (
+                <button className="btn btn-secondary btn-sm" type="button" onClick={removeAvatar} disabled={saving}>
+                  画像を削除
+                </button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={onFile}
+              hidden
+            />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -280,8 +393,6 @@ function UserCard({ user, onUpdated }: { user: User; onUpdated: () => void }) {
   const [saving, setSaving] = useState(false);
   const [resetMsg, setResetMsg] = useState("");
 
-  const initial = user.name?.charAt(0) ?? "?";
-
   async function saveRole() {
     if (role === user.role) { setEditRole(false); return; }
     setSaving(true);
@@ -321,7 +432,7 @@ function UserCard({ user, onUpdated }: { user: User; onUpdated: () => void }) {
   return (
     <div className={`settings-user-card${user.is_active === false ? " settings-user-inactive" : ""}`}>
       <div className="settings-user-main" onClick={() => setExpanded((v) => !v)}>
-        <span className={`topbar-avatar topbar-avatar-${user.role}`}>{initial}</span>
+        <UserAvatar user={user} roleColor />
         <div className="settings-user-info">
           <div className="settings-user-name-row">
             <span className="settings-user-name">{user.name}</span>
