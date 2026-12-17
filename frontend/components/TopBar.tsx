@@ -36,6 +36,9 @@ function useBreadcrumb() {
   const segments = pathname.split("/").filter(Boolean);
   const crumbs: { href: string; label: string }[] = [];
 
+  // The dashboard is ホーム itself, which the bar always shows first.
+  if (segments[0] === "dashboard") return crumbs;
+
   if (segments.length > 0) {
     const base = `/${segments[0]}`;
     const label = PATH_LABELS[base] ?? segments[0];
@@ -90,12 +93,16 @@ export default function TopBar() {
   return (
     <header className="topbar">
       <nav className="topbar-breadcrumb" aria-label="パンくずリスト">
-        <Link href="/dashboard" className="topbar-crumb">ホーム</Link>
+        {crumbs.length === 0 ? (
+          <span className="topbar-crumb topbar-crumb-current" aria-current="page">ホーム</span>
+        ) : (
+          <Link href="/dashboard" className="topbar-crumb">ホーム</Link>
+        )}
         {crumbs.map((c, i) => (
           <span key={c.href} className="topbar-crumb-sep-wrap">
             <span className="topbar-crumb-sep">/</span>
             {i === crumbs.length - 1 ? (
-              <span className="topbar-crumb topbar-crumb-current">{c.label}</span>
+              <span className="topbar-crumb topbar-crumb-current" aria-current="page">{c.label}</span>
             ) : (
               <Link href={c.href} className="topbar-crumb">{c.label}</Link>
             )}
