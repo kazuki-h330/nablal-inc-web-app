@@ -52,6 +52,18 @@ function fmtDate(iso: string) {
   });
 }
 
+function pageNumbers(current: number, total: number): number[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: number[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push(0);
+  for (let i = start; i <= end; i++) pages.push(i);
+  if (end < total - 1) pages.push(0);
+  pages.push(total);
+  return pages;
+}
+
 export default function LogsPage() {
   const router = useRouter();
   const [logs, setLogs] = useState<OperationLog[]>([]);
@@ -62,7 +74,7 @@ export default function LogsPage() {
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const pageSize = 50;
+  const pageSize = 15;
 
   async function load(p: number) {
     setLoading(true);
@@ -217,6 +229,19 @@ export default function LogsPage() {
                     >
                       前へ
                     </button>
+                    {pageNumbers(page, totalPages).map((p, i) =>
+                      p === 0 ? (
+                        <span key={`e${i}`} className="pagination-ellipsis">…</span>
+                      ) : (
+                        <button
+                          key={p}
+                          className={`btn btn-sm pagination-page${p === page ? " btn-primary" : " btn-secondary"}`}
+                          onClick={() => load(p)}
+                        >
+                          {p}
+                        </button>
+                      )
+                    )}
                     <button
                       className="btn btn-secondary btn-sm pagination-page"
                       disabled={page >= totalPages}
