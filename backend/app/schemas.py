@@ -17,6 +17,7 @@ class UserRead(BaseModel):
     avatar: str | None = None
     is_active: bool = True
     last_login_at: datetime | None = None
+    last_active_at: datetime | None = None
     created_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)

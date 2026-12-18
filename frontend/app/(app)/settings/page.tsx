@@ -29,6 +29,12 @@ function fmtLogin(iso: string | null | undefined) {
   });
 }
 
+function isOnline(user: User) {
+  if (!user.last_active_at) return false;
+  const diff = Date.now() - new Date(user.last_active_at).getTime();
+  return diff < 5 * 60 * 1000;
+}
+
 // useSearchParams needs a Suspense boundary, or the production build fails on prerender.
 export default function SettingsPage() {
   return (
@@ -306,7 +312,12 @@ function LoginHistorySection() {
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id}>
-                    <td style={{ fontWeight: 600 }}>{u.name}</td>
+                    <td style={{ fontWeight: 600 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                        {isOnline(u) && <span className="presence-dot presence-dot-inline" />}
+                        {u.name}
+                      </span>
+                    </td>
                     <td>{u.position || "—"}</td>
                     <td>
                       <span className={`topbar-role-badge topbar-role-${u.role}`}>
@@ -432,7 +443,10 @@ function UserCard({ user, onUpdated }: { user: User; onUpdated: () => void }) {
   return (
     <div className={`settings-user-card${user.is_active === false ? " settings-user-inactive" : ""}`}>
       <div className="settings-user-main" onClick={() => setExpanded((v) => !v)}>
-        <UserAvatar user={user} roleColor />
+        <div style={{ position: "relative" }}>
+          <UserAvatar user={user} roleColor />
+          {isOnline(user) && <span className="presence-dot" />}
+        </div>
         <div className="settings-user-info">
           <div className="settings-user-name-row">
             <span className="settings-user-name">{user.name}</span>

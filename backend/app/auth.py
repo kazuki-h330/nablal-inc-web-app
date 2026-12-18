@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import User
+from .models import User, utcnow
 
 
 def hash_password(password: str) -> str:
@@ -36,6 +36,8 @@ def get_current_user(
     if not user or not user.is_active:
         request.session.clear()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="ログインが必要です")
+    user.last_active_at = utcnow()
+    db.commit()
     return user
 
 

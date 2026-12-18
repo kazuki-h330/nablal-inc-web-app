@@ -621,6 +621,26 @@ select:focus {
   min-width: 80px;
 }
 
+.presence-dot {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.3);
+}
+
+.presence-dot-inline {
+  position: static;
+  width: 9px;
+  height: 9px;
+  border: none;
+  flex-shrink: 0;
+}
+
 .main-area {
   flex: 1;
   min-width: 0;
