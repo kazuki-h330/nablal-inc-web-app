@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
-import { today, yen } from "@/lib/format";
+import { formatDate, today, yen } from "@/lib/format";
+import { matchOption, withCurrentOption } from "@/lib/quoteOptions";
 import type { Customer, Quote } from "@/lib/types";
 
 type Option = { value: string; add: number };
@@ -173,14 +174,17 @@ export default function Quote3DForm({
   open,
   customers,
   quote = null,
+  copyFrom = null,
   onClose,
   onSaved,
 }: {
   open: boolean;
   customers: Customer[];
   quote?: Quote | null;
+  /** A past quote to start a new one from (複製). Only used when `quote` is null. */
+  copyFrom?: Quote | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: Quote) => void;
 }) {
   const [customerId, setCustomerId] = useState(0);
   const [projectName, setProjectName] = useState("");
@@ -209,29 +213,75 @@ export default function Quote3DForm({
 
   useEffect(() => {
     if (!open) return;
-    if (quote) {
-      const quantity = quote.quantity || quote.lines[0]?.quantity || 1;
-      const charge = quote.charge || 7500;
-      const hours = charge > 0 ? quote.total_amount / charge : 0;
-      setCustomerId(quote.customer_id);
-      setProjectName(quote.project_name || "");
-      setQuoteDate(quote.quote_date.slice(0, 10));
-      setContactPerson(quote.contact_person || "");
-      setOrderSource(quote.order_source || "");
-      setJudgment(quote.judgment || "保留");
-      setBaseCharge(charge);
+    // Editing loads `quote`; copying loads `copyFrom` the same way but saves as a new quote.
+    const source = quote ?? copyFrom;
+    if (source) {
+      const quantity = source.quantity || source.lines[0]?.quantity || 1;
+      const charge = source.charge || 7500;
+      const hours = charge > 0 ? source.total_amount / charge : 0;
+      const sizeValue = matchOption(SIZE_OPTIONS, source.size, "＜1000");
+      const machineValue = matchOption(MACHINE_OPTIONS, source.machine, "XM-5000");
+      const softwareValue = matchOption(SOFTWARE_OPTIONS, source.software, "GOM");
+      const businessValue = matchOption(BUSINESS_OPTIONS, source.business_model, "サプチェン");
+      const difficultyValue = matchOption(DIFFICULTY_OPTIONS, source.difficulty, "普通");
+      const dueValue = matchOption(DUE_OPTIONS, source.due_term, "普通");
+      const busyValue = matchOption(BUSY_OPTIONS, source.busy, "普通");
+      const trackValue = matchOption(TRACK_OPTIONS, source.track_record, "初");
+      // The saved charge already includes the condition surcharges: work the base back
+      // from it so the time charge (and amount) reopen as saved instead of adding them twice.
+      const derivedBase = Math.max(
+        0,
+        charge -
+          quantityAdd(quantity) -
+          optionAdd(SIZE_OPTIONS, sizeValue) -
+          optionAdd(MACHINE_OPTIONS, machineValue) -
+          optionAdd(SOFTWARE_OPTIONS, softwareValue) -
+          optionAdd(BUSINESS_OPTIONS, businessValue) -
+          optionAdd(DIFFICULTY_OPTIONS, difficultyValue) -
+          optionAdd(DUE_OPTIONS, dueValue) -
+          optionAdd(BUSY_OPTIONS, busyValue) -
+          optionAdd(TRACK_OPTIONS, trackValue),
+      );
+      // Rows are saved since the copy feature; older quotes only have the total amount.
+      const savedRows: WorkRow[] = (source.process_rows ?? [])
+        .filter((raw) => raw && typeof raw === "object" && ("workHours" in raw || "roundTrip" in raw))
+        .map((raw, index) => ({
+          id: index + 1,
+          process: String(raw.process || "作業"),
+          note: String(raw.note || ""),
+          roundTrip: Number(raw.roundTrip) || 0,
+          movePeople: Number(raw.movePeople) || 0,
+          workPeople: Number(raw.workPeople) || 0,
+          workHours: Number(raw.workHours) || 0,
+          travelItem: String(raw.travelItem || ""),
+          travelQuantity: Number(raw.travelQuantity) || 0,
+          travelUnitPrice: Number(raw.travelUnitPrice) || 0,
+        }));
+      setCustomerId(source.customer_id);
+      setProjectName(source.project_name || "");
+      setQuoteDate(quote ? source.quote_date.slice(0, 10) : today());
+      setContactPerson(source.contact_person || "");
+      setOrderSource(source.order_source || "");
+      // A copy starts undecided like a new quote; copying 受注 would also create an order.
+      setJudgment(quote ? source.judgment || "保留" : "保留");
+      setBaseCharge(derivedBase);
       setOrderQuantity(quantity);
-      setQuoteUnit(quote.unit || "個");
-      setSize(quote.size || "＜1000");
-      setMachine(quote.machine || "XM-5000");
-      setSoftware(quote.software || "GOM");
-      setBusinessModel(quote.business_model || "サプチェン");
-      setDifficulty(quote.difficulty || "普通");
-      setDue(quote.due_term || "普通");
-      setBusy(quote.busy || "普通");
-      setTrack(quote.track_record || "初");
-      setRows([{ ...newRow(1, "作業"), workPeople: 1, workHours: hours }]);
-      setNotes(quote.notes || "");
+      setQuoteUnit(source.unit || "個");
+      setSize(sizeValue);
+      setMachine(machineValue);
+      setSoftware(softwareValue);
+      setBusinessModel(businessValue);
+      setDifficulty(difficultyValue);
+      setDue(dueValue);
+      setBusy(busyValue);
+      setTrack(trackValue);
+      setRows(
+        savedRows.length > 0
+          ? savedRows
+          : [{ ...newRow(1, "作業"), workPeople: 1, workHours: hours }],
+      );
+      // Imported quotes keep the 元 column ("3D") as notes; don't carry that into a copy.
+      setNotes(!quote && source.notes === source.origin ? "" : source.notes || "");
       setError("");
       return;
     }
@@ -255,7 +305,9 @@ export default function Quote3DForm({
     setRows([newRow(1, "移動"), newRow(2, "作業")]);
     setNotes("");
     setError("");
-  }, [open, customers, quote]);
+  }, [open, customers, quote, copyFrom]);
+
+  const copying = quote ? null : copyFrom;
 
   const timeCharge =
     baseCharge +
@@ -342,6 +394,18 @@ export default function Quote3DForm({
         machine,
         software,
         notes: notes.trim() || null,
+        // Kept so editing or copying this quote later restores the breakdown.
+        process_rows: rows.map((row) => ({
+          process: row.process,
+          note: row.note,
+          roundTrip: row.roundTrip,
+          movePeople: row.movePeople,
+          workPeople: row.workPeople,
+          workHours: row.workHours,
+          travelItem: row.travelItem,
+          travelQuantity: row.travelQuantity,
+          travelUnitPrice: row.travelUnitPrice,
+        })),
         lines: [
           {
             item_id: null,
@@ -352,12 +416,10 @@ export default function Quote3DForm({
           },
         ],
       };
-      if (quote) {
-        await apiJson<Quote>(`/quotes/${quote.id}`, "PUT", payload);
-      } else {
-        await apiJson<Quote>("/quotes", "POST", payload);
-      }
-      onSaved();
+      const saved = quote
+        ? await apiJson<Quote>(`/quotes/${quote.id}`, "PUT", payload)
+        : await apiJson<Quote>("/quotes", "POST", payload);
+      onSaved(saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存に失敗しました。");
     } finally {
@@ -369,7 +431,7 @@ export default function Quote3DForm({
     <Modal
       open={open}
       wide
-      title="3D見積を作成"
+      title={copying ? "3D見積を複製" : "3D見積を作成"}
       onClose={onClose}
       footer={
         <>
@@ -384,6 +446,12 @@ export default function Quote3DForm({
     >
       <form id="quote-3d-form" className="quote3d-form" onSubmit={save}>
         {error ? <div className="alert alert-error">{error}</div> : null}
+        {copying ? (
+          <div className="alert alert-info">
+            見積 {copying.quote_no}（{formatDate(copying.quote_date)}）の内容をコピーしました。
+            見積日は今日、判定は「保留」になっています。保存すると新しい見積番号で登録され、元の見積は変わりません。
+          </div>
+        ) : null}
 
         <div className="quote3d-layout">
           <aside className="quote3d-side">
@@ -492,7 +560,7 @@ export default function Quote3DForm({
           <div className="field">
             <label htmlFor="q3-size">サイズ</label>
             <select id="q3-size" value={size} onChange={(event) => setSize(event.target.value)}>
-              {SIZE_OPTIONS.map((option) => (
+              {withCurrentOption(SIZE_OPTIONS, size, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -506,7 +574,7 @@ export default function Quote3DForm({
               value={machine}
               onChange={(event) => setMachine(event.target.value)}
             >
-              {MACHINE_OPTIONS.map((option) => (
+              {withCurrentOption(MACHINE_OPTIONS, machine, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -520,7 +588,7 @@ export default function Quote3DForm({
               value={software}
               onChange={(event) => setSoftware(event.target.value)}
             >
-              {SOFTWARE_OPTIONS.map((option) => (
+              {withCurrentOption(SOFTWARE_OPTIONS, software, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -534,7 +602,7 @@ export default function Quote3DForm({
               value={businessModel}
               onChange={(event) => setBusinessModel(event.target.value)}
             >
-              {BUSINESS_OPTIONS.map((option) => (
+              {withCurrentOption(BUSINESS_OPTIONS, businessModel, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -548,7 +616,7 @@ export default function Quote3DForm({
               value={difficulty}
               onChange={(event) => setDifficulty(event.target.value)}
             >
-              {DIFFICULTY_OPTIONS.map((option) => (
+              {withCurrentOption(DIFFICULTY_OPTIONS, difficulty, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -558,7 +626,7 @@ export default function Quote3DForm({
           <div className="field">
             <label htmlFor="q3-due">納期</label>
             <select id="q3-due" value={due} onChange={(event) => setDue(event.target.value)}>
-              {DUE_OPTIONS.map((option) => (
+              {withCurrentOption(DUE_OPTIONS, due, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -568,7 +636,7 @@ export default function Quote3DForm({
           <div className="field">
             <label htmlFor="q3-busy">繁忙</label>
             <select id="q3-busy" value={busy} onChange={(event) => setBusy(event.target.value)}>
-              {BUSY_OPTIONS.map((option) => (
+              {withCurrentOption(BUSY_OPTIONS, busy, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>
@@ -578,7 +646,7 @@ export default function Quote3DForm({
           <div className="field">
             <label htmlFor="q3-track">実績</label>
             <select id="q3-track" value={track} onChange={(event) => setTrack(event.target.value)}>
-              {TRACK_OPTIONS.map((option) => (
+              {withCurrentOption(TRACK_OPTIONS, track, { add: 0 }).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value}
                 </option>

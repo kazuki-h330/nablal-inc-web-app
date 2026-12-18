@@ -81,11 +81,14 @@ export default function QuoteHistoryTable({
   customers = [],
   quoteType,
   onSelect,
+  onCopy,
 }: {
   quotes: Quote[];
   customers?: Customer[];
   quoteType: "L加工" | "3D";
   onSelect: (quote: Quote) => void;
+  /** Start a new quote from this one (複製). Adds a button to each row. */
+  onCopy?: (quote: Quote) => void;
 }) {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
@@ -301,22 +304,24 @@ export default function QuoteHistoryTable({
           </div>
           <div className="table-wrap" style={{ marginTop: 6 }}>
             <table className="quote-history-table">
+              {/* Widths add up to 976px so every column fits a 1366px screen (5 hide at ≤1350px). */}
               <colgroup>
                 <col style={{ width: 32 }} />
-                <col style={{ width: 68 }} />
-                <col style={{ width: 120 }} />
-                <col style={{ width: 82 }} />
+                <col style={{ width: 72 }} />
+                <col style={{ width: 103 }} />
+                <col style={{ width: 76 }} />
                 <col style={{ width: 55 }} />
-                <col style={{ width: 65 }} />
-                <col style={{ width: 38 }} />
+                <col style={{ width: 54 }} />
+                <col style={{ width: 34 }} />
                 <col style={{ width: 48 }} />
                 <col style={{ width: 66 }} />
-                <col style={{ width: 60 }} />
+                <col style={{ width: 56 }} />
                 <col style={{ width: 78 }} />
                 <col style={{ width: 46 }} />
                 <col style={{ width: 80 }} />
-                <col style={{ width: 80 }} />
+                <col style={{ width: 72 }} />
                 <col style={{ width: 58 }} />
+                {onCopy ? <col style={{ width: 46 }} /> : null}
               </colgroup>
               <thead>
                 <tr>
@@ -335,6 +340,7 @@ export default function QuoteHistoryTable({
                   <th className="num">時間チャージ</th>
                   <th className="num">見積金額</th>
                   <th>判定</th>
+                  {onCopy ? <th className="quote-history-action">操作</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -365,6 +371,22 @@ export default function QuoteHistoryTable({
                         {quoteJudgment(quote)}
                       </span>
                     </td>
+                    {onCopy ? (
+                      <td className="quote-history-action">
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          type="button"
+                          title="この見積をもとに新しい見積を作成"
+                          aria-label={`${quote.project_name || quote.quote_no}を複製`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onCopy(quote);
+                          }}
+                        >
+                          複製
+                        </button>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

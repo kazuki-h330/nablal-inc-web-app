@@ -3693,6 +3693,15 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.quote-history-table .quote-history-action {
+  padding: 3px;
+  text-align: center;
+}
+
+.quote-history-table .quote-history-action .btn {
+  padding: 4px 6px;
+}
+
 @media (max-width: 1350px) {
   .quote-history-table col:nth-child(8),
   .quote-history-table col:nth-child(9),

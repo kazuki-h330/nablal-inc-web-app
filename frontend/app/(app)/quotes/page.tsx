@@ -152,6 +152,8 @@ export default function QuotesPage() {
   const [calc3DOpen, setCalc3DOpen] = useState(false);
   const [calcEditQuote, setCalcEditQuote] = useState<Quote | null>(null);
   const [calc3DEditQuote, setCalc3DEditQuote] = useState<Quote | null>(null);
+  const [calcCopyQuote, setCalcCopyQuote] = useState<Quote | null>(null);
+  const [calc3DCopyQuote, setCalc3DCopyQuote] = useState<Quote | null>(null);
   const [editing, setEditing] = useState<Quote | null>(null);
   const [form, setForm] = useState<QuoteForm | null>(null);
   const [formError, setFormError] = useState("");
@@ -249,6 +251,26 @@ export default function QuotesPage() {
     });
     setFormError("");
     setModalOpen(true);
+  }
+
+  // 複製: open the quote's form filled from a past quote; saving creates a new quote.
+  function openCopy(quote: Quote) {
+    setDetailOpen(false);
+    setNotice("");
+    if ((quote.origin || quoteType) === "3D") {
+      setCalc3DEditQuote(null);
+      setCalc3DCopyQuote(quote);
+      setCalc3DOpen(true);
+    } else {
+      setCalcEditQuote(null);
+      setCalcCopyQuote(quote);
+      setCalcOpen(true);
+    }
+  }
+
+  function copySaved(source: Quote | null, saved: Quote) {
+    if (source) setNotice(`見積 ${saved.quote_no} を作成しました（${source.quote_no} を複製）。`);
+    loadAll();
   }
 
   function updateForm<K extends keyof QuoteForm>(key: K, value: QuoteForm[K]) {
@@ -757,6 +779,7 @@ export default function QuotesPage() {
               customers={customers}
               quoteType={quoteType}
               onSelect={(quote) => openDetail(quote)}
+              onCopy={openCopy}
             />
           </div>
         </div>
@@ -1130,6 +1153,15 @@ export default function QuotesPage() {
               className="btn btn-secondary"
               type="button"
               onClick={() => {
+                if (detailQuote) openCopy(detailQuote);
+              }}
+            >
+              複製
+            </button>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => {
                 if (!detailQuote) return;
                 setDetailOpen(false);
                 openEdit(detailQuote);
@@ -1281,14 +1313,17 @@ export default function QuotesPage() {
         open={calcOpen}
         customers={customers}
         quote={calcEditQuote}
+        copyFrom={calcCopyQuote}
         onClose={() => {
           setCalcOpen(false);
           setCalcEditQuote(null);
+          setCalcCopyQuote(null);
         }}
-        onSaved={() => {
+        onSaved={(saved) => {
           setCalcOpen(false);
           setCalcEditQuote(null);
-          loadAll();
+          setCalcCopyQuote(null);
+          copySaved(calcCopyQuote, saved);
         }}
       />
 
@@ -1296,14 +1331,17 @@ export default function QuotesPage() {
         open={calc3DOpen}
         customers={customers}
         quote={calc3DEditQuote}
+        copyFrom={calc3DCopyQuote}
         onClose={() => {
           setCalc3DOpen(false);
           setCalc3DEditQuote(null);
+          setCalc3DCopyQuote(null);
         }}
-        onSaved={() => {
+        onSaved={(saved) => {
           setCalc3DOpen(false);
           setCalc3DEditQuote(null);
-          loadAll();
+          setCalc3DCopyQuote(null);
+          copySaved(calc3DCopyQuote, saved);
         }}
       />
 

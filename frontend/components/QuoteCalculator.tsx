@@ -4,7 +4,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
-import { today, yen } from "@/lib/format";
+import { formatDate, today, yen } from "@/lib/format";
+import { matchOption, withCurrentOption } from "@/lib/quoteOptions";
 import type { Customer, Quote } from "@/lib/types";
 
 type Option = { value: string; add: number };
@@ -242,6 +243,7 @@ export default function QuoteCalculator({
   open,
   customers,
   quote = null,
+  copyFrom = null,
   draft = null,
   onClose,
   onSaved,
@@ -249,6 +251,8 @@ export default function QuoteCalculator({
   open: boolean;
   customers: Customer[];
   quote?: Quote | null;
+  /** A past quote to start a new one from (複製). Only used when `quote` is null. */
+  copyFrom?: Quote | null;
   draft?: QuoteDraft | null;
   onClose: () => void;
   onSaved: (saved: Quote) => void;
@@ -285,18 +289,22 @@ export default function QuoteCalculator({
 
   useEffect(() => {
     if (!open) return;
-if (quote) {
-      const quantity = quote.lines[0]?.quantity || quote.quantity || 1;
-      const charge = quote.charge || 8000;
-      const savedP = quote.p_value ?? 1;
-      const sizeValue = quote.size || "<500";
-      const machineValue = quote.competitor || "普通NC";
-      const chuckValue = quote.chuck || "3爪";
-      const businessValue = quote.business_model || "なし";
-      const difficultyValue = quote.difficulty || "普通";
-      const dueValue = quote.due_term || "普通";
-      const busyValue = quote.busy || "普通";
-      const resultValue = quote.track_record || "初";
+    // Editing loads `quote`; copying loads `copyFrom` the same way but saves as a new quote.
+    const source = quote ?? copyFrom;
+    if (source) {
+      const quantity = source.lines[0]?.quantity || source.quantity || 1;
+      const charge = source.charge || 8000;
+      const savedP = source.p_value ?? 1;
+      const sizeValue = matchOption(SIZE_OPTIONS, source.size, "＜500");
+      const machineValue = matchOption(MACHINE_OPTIONS, source.competitor, "普通NC");
+      const chuckValue = matchOption(CHUCK_OPTIONS, source.chuck, "3爪");
+      const businessValue = matchOption(BUSINESS_OPTIONS, source.business_model, "なし");
+      const difficultyValue = matchOption(DIFFICULTY_OPTIONS, source.difficulty, "普通");
+      const dueValue = matchOption(DUE_OPTIONS, source.due_term, "普通");
+      const busyValue = matchOption(BUSY_OPTIONS, source.busy, "普通");
+      const resultValue = matchOption(RESULT_OPTIONS, source.track_record, "初");
+      // Work the base back from the saved time charge so the charge (and amount) reopen
+      // exactly as saved, even where the saved choices didn't match the option lists.
       const derivedBase = Math.max(
         0,
         charge -
@@ -310,9 +318,9 @@ if (quote) {
           optionAdd(BUSY_OPTIONS, busyValue) -
           optionAdd(RESULT_OPTIONS, resultValue),
       );
-      const legacyHours = charge > 0 ? quote.total_amount / charge : 0;
-      const savedRows: ProcessRow[] = Array.isArray(quote.process_rows)
-        ? quote.process_rows.map((raw, index) => {
+      const legacyHours = charge > 0 ? source.total_amount / charge : 0;
+      const savedRows: ProcessRow[] = Array.isArray(source.process_rows)
+        ? source.process_rows.map((raw, index) => {
             const rawProcess = String(raw.process || `L${index + 1}`);
             const [baseProcess, subProcess = ""] = rawProcess.split("_");
             return {
@@ -343,12 +351,12 @@ if (quote) {
             };
           })
         : [];
-      setCustomerId(quote.customer_id);
-      setProjectName(quote.project_name || "");
-      setQuoteDate(quote.quote_date.slice(0, 10));
+      setCustomerId(source.customer_id);
+      setProjectName(source.project_name || "");
+      setQuoteDate(quote ? source.quote_date.slice(0, 10) : today());
       setMaterial("炭素鋼");
       setOrderQuantity(quantity);
-      setQuoteUnit(quote.unit || "個");
+      setQuoteUnit(source.unit || "個");
       setSize(sizeValue);
       setMachine(machineValue);
       setChuck(chuckValue);
@@ -357,12 +365,13 @@ if (quote) {
       setDue(dueValue);
       setBusy(busyValue);
       setResult(resultValue);
-      setBaseCharge(quote.base_charge ?? derivedBase);
+      setBaseCharge(derivedBase);
       setPValue(savedP);
-      setContactPerson(quote.contact_person || "");
-      setOrderSource(quote.order_source || "");
-      setOutsourcingRate(quote.outsourcing_rate ?? 0);
-      setNotes(quote.notes || "");
+      setContactPerson(source.contact_person || "");
+      setOrderSource(source.order_source || "");
+      setOutsourcingRate(source.outsourcing_rate ?? 0);
+      // Imported quotes keep the 元 column ("L加工") as notes; don't carry that into a copy.
+      setNotes(!quote && source.notes === source.origin ? "" : source.notes || "");
       setRows(
         savedRows.length > 0
           ? savedRows
@@ -374,10 +383,10 @@ if (quote) {
               },
             ],
       );
-      setInitialRate(quote.initial_recovery_rate ?? 100);
+      setInitialRate(source.initial_recovery_rate ?? 100);
       setInitialItems(
-        quote.initial_items && quote.initial_items.length > 0
-          ? quote.initial_items.map((raw, index) => ({
+        source.initial_items && source.initial_items.length > 0
+          ? source.initial_items.map((raw, index) => ({
               id: index + 1,
               name: String(raw.name || ""),
               amount: Number(raw.amount) || 0,
@@ -452,8 +461,9 @@ if (quote) {
         );
       }
     }
-  }, [open, customers, quote, draft]);
+  }, [open, customers, quote, copyFrom, draft]);
 
+  const copying = quote ? null : copyFrom;
   const materialInfo = MATERIALS.find((item) => item.value === material) ?? MATERIALS[0];
 
   const timeCharge = useMemo(
@@ -695,7 +705,7 @@ if (quote) {
     <Modal
       open={open}
       extraWide
-      title="見積条件（L加工）"
+      title={copying ? "見積を複製（L加工）" : "見積条件（L加工）"}
       onClose={onClose}
       footer={
         <>
@@ -710,6 +720,12 @@ if (quote) {
     >
       <form id="quote-calculator-form" onSubmit={save} noValidate>
         {error ? <div className="alert alert-error">{error}</div> : null}
+        {copying ? (
+          <div className="alert alert-info">
+            見積 {copying.quote_no}（{formatDate(copying.quote_date)}）の内容をコピーしました。
+            見積日は今日になっています。保存すると新しい見積番号で登録され、元の見積は変わりません。
+          </div>
+        ) : null}
 
         <datalist id="process-options">
           {Array.from({ length: 10 }, (_, index) => (
@@ -855,7 +871,7 @@ if (quote) {
             <div className="field">
               <label htmlFor="calc-size">サイズ</label>
               <select id="calc-size" value={size} onChange={(event) => setSize(event.target.value)}>
-                {SIZE_OPTIONS.map((option) => (
+                {withCurrentOption(SIZE_OPTIONS, size, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -865,7 +881,7 @@ if (quote) {
             <div className="field">
               <label htmlFor="calc-machine">対競合機</label>
               <select id="calc-machine" value={machine} onChange={(event) => setMachine(event.target.value)}>
-                {MACHINE_OPTIONS.map((option) => (
+                {withCurrentOption(MACHINE_OPTIONS, machine, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -875,7 +891,7 @@ if (quote) {
             <div className="field">
               <label htmlFor="calc-chuck">使用チャック</label>
               <select id="calc-chuck" value={chuck} onChange={(event) => setChuck(event.target.value)}>
-                {CHUCK_OPTIONS.map((option) => (
+                {withCurrentOption(CHUCK_OPTIONS, chuck, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -889,7 +905,7 @@ if (quote) {
                 value={businessModel}
                 onChange={(event) => setBusinessModel(event.target.value)}
               >
-                {BUSINESS_OPTIONS.map((option) => (
+                {withCurrentOption(BUSINESS_OPTIONS, businessModel, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -903,7 +919,7 @@ if (quote) {
                 value={difficulty}
                 onChange={(event) => setDifficulty(event.target.value)}
               >
-                {DIFFICULTY_OPTIONS.map((option) => (
+                {withCurrentOption(DIFFICULTY_OPTIONS, difficulty, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -913,7 +929,7 @@ if (quote) {
             <div className="field">
               <label htmlFor="calc-due">納期</label>
               <select id="calc-due" value={due} onChange={(event) => setDue(event.target.value)}>
-                {DUE_OPTIONS.map((option) => (
+                {withCurrentOption(DUE_OPTIONS, due, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -923,7 +939,7 @@ if (quote) {
             <div className="field">
               <label htmlFor="calc-busy">繁忙</label>
               <select id="calc-busy" value={busy} onChange={(event) => setBusy(event.target.value)}>
-                {BUSY_OPTIONS.map((option) => (
+                {withCurrentOption(BUSY_OPTIONS, busy, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -933,7 +949,7 @@ if (quote) {
             <div className="field">
               <label htmlFor="calc-result">実績</label>
               <select id="calc-result" value={result} onChange={(event) => setResult(event.target.value)}>
-                {RESULT_OPTIONS.map((option) => (
+                {withCurrentOption(RESULT_OPTIONS, result, { add: 0 }).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.value}
                   </option>
@@ -1231,7 +1247,7 @@ if (quote) {
                 </thead>
                 <tbody>
                   {processGroups.map((group) => (
-                    <tr key={`${group.category}-${group.process}`}>
+                    <tr key={`${group.category}|${group.process}|${group.sub}`}>
                       <td>{group.category}</td>
                       <td>{group.process}{group.sub ? `_${group.sub}` : ""}</td>
                       <td className="num">{group.time.toFixed(2)}h</td>
