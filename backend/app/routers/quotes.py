@@ -3,13 +3,13 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from ..auth import get_current_user
 from ..database import get_db
 from ..models import Customer, Delivery, Item, Order, OrderLine, Quote, QuoteLine, User
 from ..operation_log import log_operation
-from ..schemas import OrderRead, QuoteCreate, QuoteRead, QuoteUpdate
+from ..schemas import OrderRead, QuoteCreate, QuoteListRead, QuoteRead, QuoteUpdate
 from .orders import next_order_no
 
 router = APIRouter(
@@ -138,7 +138,7 @@ def ensure_order_for_quote(quote: Quote, db: Session) -> Order | None:
     return order
 
 
-@router.get("", response_model=list[QuoteRead])
+@router.get("", response_model=list[QuoteListRead])
 def list_quotes(
     q: str | None = None,
     status_filter: str | None = None,
@@ -146,7 +146,7 @@ def list_quotes(
     judgment: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[Quote]:
-    query = db.query(Quote)
+    query = db.query(Quote).options(joinedload(Quote.customer))
     if q and q.strip():
         needle = f"%{q.strip()}%"
         query = query.filter(

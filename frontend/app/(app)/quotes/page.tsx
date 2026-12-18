@@ -207,64 +207,74 @@ export default function QuotesPage() {
     setModalOpen(true);
   }
 
-  function openEdit(quote: Quote) {
-    if (quote.origin === "L加工") {
-      setCalcEditQuote(quote);
-      setCalcOpen(true);
-      return;
+  async function openEdit(quote: Quote) {
+    try {
+      const full = await apiFetch<Quote>(`/quotes/${quote.id}`);
+      if (full.origin === "L加工") {
+        setCalcEditQuote(full);
+        setCalcOpen(true);
+        return;
+      }
+      if (full.origin === "3D") {
+        setCalc3DEditQuote(full);
+        setCalc3DOpen(true);
+        return;
+      }
+      setEditing(full);
+      setForm({
+        customer_id: full.customer_id,
+        project_name: full.project_name ?? "",
+        contact_person: full.contact_person ?? "",
+        order_source: full.order_source ?? "",
+        quote_date: full.quote_date,
+        status: full.status,
+        judgment: full.judgment ?? "",
+        notes: full.notes ?? "",
+        quantity: full.quantity != null ? String(full.quantity) : "",
+        unit: full.unit || "個",
+        charge: full.charge != null ? String(full.charge) : "",
+        size: full.size ?? "",
+        competitor: full.competitor ?? "",
+        chuck: full.chuck ?? "",
+        business_model: full.business_model ?? "",
+        difficulty: full.difficulty ?? "",
+        due_term: full.due_term ?? "",
+        busy: full.busy ?? "",
+        track_record: full.track_record ?? "",
+        machine: full.machine ?? "",
+        software: full.software ?? "",
+        travel: full.travel ?? "",
+        lines: (full.lines || []).map((line) => ({
+          item_id: line.item_id,
+          description: line.description || line.item_name,
+          quantity: line.quantity,
+          unit_price: line.unit_price,
+        })),
+      });
+      setFormError("");
+      setModalOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "見積の読み込みに失敗しました。");
     }
-    if (quote.origin === "3D") {
-      setCalc3DEditQuote(quote);
-      setCalc3DOpen(true);
-      return;
-    }
-    setEditing(quote);
-    setForm({
-      customer_id: quote.customer_id,
-      project_name: quote.project_name ?? "",
-      contact_person: quote.contact_person ?? "",
-      order_source: quote.order_source ?? "",
-      quote_date: quote.quote_date,
-      status: quote.status,
-      judgment: quote.judgment ?? "",
-      notes: quote.notes ?? "",
-      quantity: quote.quantity != null ? String(quote.quantity) : "",
-      unit: quote.unit || "個",
-      charge: quote.charge != null ? String(quote.charge) : "",
-      size: quote.size ?? "",
-      competitor: quote.competitor ?? "",
-      chuck: quote.chuck ?? "",
-      business_model: quote.business_model ?? "",
-      difficulty: quote.difficulty ?? "",
-      due_term: quote.due_term ?? "",
-      busy: quote.busy ?? "",
-      track_record: quote.track_record ?? "",
-      machine: quote.machine ?? "",
-      software: quote.software ?? "",
-      travel: quote.travel ?? "",
-      lines: quote.lines.map((line) => ({
-        item_id: line.item_id,
-        description: line.description || line.item_name,
-        quantity: line.quantity,
-        unit_price: line.unit_price,
-      })),
-    });
-    setFormError("");
-    setModalOpen(true);
   }
 
   // 複製: open the quote's form filled from a past quote; saving creates a new quote.
-  function openCopy(quote: Quote) {
-    setDetailOpen(false);
-    setNotice("");
-    if ((quote.origin || quoteType) === "3D") {
-      setCalc3DEditQuote(null);
-      setCalc3DCopyQuote(quote);
-      setCalc3DOpen(true);
-    } else {
-      setCalcEditQuote(null);
-      setCalcCopyQuote(quote);
-      setCalcOpen(true);
+  async function openCopy(quote: Quote) {
+    try {
+      const full = await apiFetch<Quote>(`/quotes/${quote.id}`);
+      setDetailOpen(false);
+      setNotice("");
+      if ((full.origin || quoteType) === "3D") {
+        setCalc3DEditQuote(null);
+        setCalc3DCopyQuote(full);
+        setCalc3DOpen(true);
+      } else {
+        setCalcEditQuote(null);
+        setCalcCopyQuote(full);
+        setCalcOpen(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "見積の読み込みに失敗しました。");
     }
   }
 
@@ -332,10 +342,15 @@ export default function QuotesPage() {
     });
   }
 
-  function openDetail(quote: Quote) {
-    setDetailQuote(quote);
-    setDetailError("");
-    setDetailOpen(true);
+  async function openDetail(quote: Quote) {
+    try {
+      const full = await apiFetch<Quote>(`/quotes/${quote.id}`);
+      setDetailQuote(full);
+      setDetailError("");
+      setDetailOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "見積の読み込みに失敗しました。");
+    }
   }
 
   async function updateDetailJudgment(value: string) {

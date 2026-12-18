@@ -340,7 +340,7 @@ class QuoteUpdate(BaseModel):
     lines: list[QuoteLineCreate] | None = None
 
 
-class QuoteRead(BaseModel):
+class QuoteListRead(BaseModel):
     id: int
     quote_no: str
     customer_id: int
@@ -352,7 +352,6 @@ class QuoteRead(BaseModel):
     status: str
     notes: str | None
     total_amount: int
-    line_count: int
     source: str
     origin: str | None
     judgment: str | None
@@ -371,6 +370,14 @@ class QuoteRead(BaseModel):
     software: str | None
     travel: str | None
     base_charge: int | None = None
+    final_amount: int = 0
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QuoteRead(QuoteListRead):
+    line_count: int = 0
     p_value: float | None = None
     outsourcing_rate: float | None = None
     process_rows: list[dict] = Field(default_factory=list)
@@ -379,11 +386,7 @@ class QuoteRead(BaseModel):
     initial_before: int = 0
     initial_adjustment: int = 0
     initial_after: int = 0
-    final_amount: int = 0
-    created_at: datetime
     lines: list[QuoteLineRead]
-
-    model_config = ConfigDict(from_attributes=True)
 
 
 class InvoiceLineCreate(BaseModel):
