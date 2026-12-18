@@ -41,6 +41,7 @@ from .models import (
     SalesRecord,
 )
 from .order_numbers import split_customer_order_no
+from .quote_choices import form_choice
 
 
 class ImportErrorJP(Exception):
@@ -673,15 +674,15 @@ def parse_quotes(
                 "charge": as_int(row.get("時間チャージ")),
                 "amount": as_int(row.get(amount_key)),
                 "judgment": judgment,
-                "size": norm(row.get("サイズ")) or None,
+                "size": form_choice("size", norm(row.get("サイズ")) or None),
                 "competitor": norm(row.get("競合")) or None,
                 "chuck": norm(row.get("チャック")) or None,
-                "business_model": norm(row.get("ビジモデ")) or None,
+                "business_model": form_choice("business_model", norm(row.get("ビジモデ")) or None),
                 "difficulty": norm(row.get("難易度")) or None,
                 "due_term": norm(row.get("納期")) or None,
                 "busy": norm(row.get("繁忙")) or None,
                 "track_record": norm(row.get("実績")) or None,
-                "machine": norm(row.get("使用機器")) or None,
+                "machine": form_choice("machine", norm(row.get("使用機器")) or None),
                 "software": norm(row.get("使用ソフト")) or None,
                 "travel": norm(row.get("旅費交通費")) or None,
                 "contact_person": source.get("prime_contractor") or None,
