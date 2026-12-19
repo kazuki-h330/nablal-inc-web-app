@@ -304,12 +304,13 @@ export default function QuoteHistoryTable({
           </div>
           <div className="table-wrap" style={{ marginTop: 6 }}>
             <table className="quote-history-table">
-              {/* Widths add up to 976px so every column fits a 1366px screen (5 hide at ≤1350px). */}
+              {/* Fixed widths add up to 900px; 品名 takes the rest (76px on a 1366px screen, more on
+                  wider ones and when 5 columns hide at ≤1350px) and wraps instead of being cut off. */}
               <colgroup>
                 <col style={{ width: 32 }} />
                 <col style={{ width: 72 }} />
                 <col style={{ width: 103 }} />
-                <col style={{ width: 76 }} />
+                <col />
                 <col style={{ width: 55 }} />
                 <col style={{ width: 54 }} />
                 <col style={{ width: 34 }} />
@@ -328,7 +329,7 @@ export default function QuoteHistoryTable({
                   <th>No.</th>
                   <th>見積日</th>
                   <th>顧客</th>
-                  <th>案件</th>
+                  <th title="案件名（品名）">品名</th>
                   <th>担当者</th>
                   <th>発注元</th>
                   <th className="num">数量</th>
@@ -352,12 +353,18 @@ export default function QuoteHistoryTable({
                   >
                     <td className="mono">{(safePage - 1) * PAGE_SIZE + index + 1}</td>
                     <td>{formatDate(quote.quote_date)}</td>
-                    <td style={{ fontWeight: 600 }} title={quoteCustomerName(quote)}>
-                      {quoteCustomerName(quote)}
+                    <td className="cell-wrap" style={{ fontWeight: 600 }} title={quoteCustomerName(quote)}>
+                      <div className="cell-clamp cell-clamp-2">{quoteCustomerName(quote)}</div>
                     </td>
-                    <td title={quote.project_name || ""}>{quote.project_name || "—"}</td>
-                    <td title={quote.contact_person || ""}>{quote.contact_person || "—"}</td>
-                    <td title={quote.order_source || ""}>{quote.order_source || "—"}</td>
+                    <td className="cell-wrap" title={quote.project_name || ""}>
+                      <div className="cell-clamp cell-clamp-4">{quote.project_name || "—"}</div>
+                    </td>
+                    <td className="cell-wrap" title={quote.contact_person || ""}>
+                      <div className="cell-clamp cell-clamp-2">{quote.contact_person || "—"}</div>
+                    </td>
+                    <td className="cell-wrap" title={quote.order_source || ""}>
+                      <div className="cell-clamp cell-clamp-2">{quote.order_source || "—"}</div>
+                    </td>
                     <td className="num">{quoteQuantity(quote).toLocaleString("ja-JP")}</td>
                     <td>{quote.size || "—"}</td>
                     <td title={quote.competitor || ""}>{quote.competitor || "—"}</td>

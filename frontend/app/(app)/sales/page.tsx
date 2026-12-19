@@ -371,10 +371,8 @@ export default function SalesDataPage() {
                         <td style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                           {row.customer_name || "—"}
                         </td>
-                        <td title={row.item_name || ""}>
-                          <div style={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {row.item_name || "—"}
-                          </div>
+                        <td className="cell-wrap" title={row.item_name || ""}>
+                          <div className="cell-clamp cell-clamp-3">{row.item_name || "—"}</div>
                         </td>
                         <td className="num">{row.quantity.toLocaleString("ja-JP")}</td>
                         <td className="num">{yen(row.unit_price)}</td>

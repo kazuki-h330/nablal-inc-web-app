@@ -1270,6 +1270,24 @@ tbody tr:hover {
   width: calc(100% - 18px);
 }
 
+/* 前段取り shows the 内訳 total; it is entered only in 前段取り内訳. */
+.calc-table td.calc-setup-cell input.calc-setup-value {
+  background: var(--bg);
+  cursor: default;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.calc-table td.calc-setup-cell input.calc-setup-value::-webkit-inner-spin-button,
+.calc-table td.calc-setup-cell input.calc-setup-value::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.calc-setup-note {
+  margin: 6px 0 0;
+}
+
 .calc-setup-breakdown {
   margin-top: 16px;
 }
@@ -1607,6 +1625,139 @@ tbody tr:hover {
   gap: 12px;
   width: 210mm;
   max-width: 100%;
+}
+
+.print-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 見積書をまとめる: the quotes on this 見積書 and the picker for adding more (screen only). */
+.quote-merge-bar,
+.quote-merge-picker {
+  box-sizing: border-box;
+  width: 210mm;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.quote-merge-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.quote-merge-label {
+  margin-right: 4px;
+  font-weight: 600;
+}
+
+.quote-merge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  font-size: 12px;
+}
+
+.quote-merge-remove {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.quote-merge-remove:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
+}
+
+.quote-merge-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quote-merge-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quote-merge-picker-head input {
+  flex: 0 1 260px;
+}
+
+.quote-merge-list {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.quote-merge-list table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.quote-merge-list th,
+.quote-merge-list td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.quote-merge-list th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.quote-merge-list .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.quote-merge-list tbody tr {
+  cursor: pointer;
+}
+
+.quote-merge-list tbody tr:hover,
+.quote-merge-list tbody tr.selected {
+  background: var(--primary-soft);
+}
+
+.quote-merge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.quote-merge-actions .small {
+  margin-right: auto;
 }
 
 .invoice-sheet {
@@ -3967,12 +4118,36 @@ tbody tr:hover {
 }
 
 .ledger-table td.cell-wrap,
+.quote-history-table td.cell-wrap,
 td.cell-wrap {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
   word-break: break-word;
   line-height: 1.35;
+}
+
+/* Wrapped text shown up to 2 or 3 lines; the cell's title shows all of it. */
+.cell-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.cell-clamp-2 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.cell-clamp-3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.cell-clamp-4 {
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .ledger-table .table-actions {
@@ -3989,18 +4164,19 @@ td.cell-wrap {
   white-space: nowrap;
 }
 
-.sales-table th:nth-child(1) { width: 4%; }
-.sales-table th:nth-child(2) { width: 7%; }
-.sales-table th:nth-child(3) { width: 8%; }
+/* 品名 gets the room the short columns don't need, so it can be read (it wraps). */
+.sales-table th:nth-child(1) { width: 3%; }
+.sales-table th:nth-child(2) { width: 5.5%; }
+.sales-table th:nth-child(3) { width: 7%; }
 .sales-table th:nth-child(4) { width: 12%; }
-.sales-table th:nth-child(5) { width: 8%; }
-.sales-table th:nth-child(6) { width: 4%; }
+.sales-table th:nth-child(5) { width: 16%; }
+.sales-table th:nth-child(6) { width: 3%; }
 .sales-table th:nth-child(7) { width: 7%; }
-.sales-table th:nth-child(8) { width: 8%; }
+.sales-table th:nth-child(8) { width: 7%; }
 .sales-table th:nth-child(9) { width: 6%; }
 .sales-table th:nth-child(10) { width: 7%; }
 .sales-table th:nth-child(11) { width: 5%; }
-.sales-table th:nth-child(12) { width: 7%; }
+.sales-table th:nth-child(12) { width: 4.5%; }
 .sales-table th:nth-child(13) { width: 17%; }
 
 /* 4 action buttons must never be clipped by the cell's overflow: hidden */
@@ -4103,15 +4279,15 @@ td.cell-wrap {
   }
 
   .sales-table th:nth-child(1) { width: 4%; }
-  .sales-table th:nth-child(3) { width: 10%; }
+  .sales-table th:nth-child(3) { width: 8.5%; }
   .sales-table th:nth-child(4) { width: 14%; }
-  .sales-table th:nth-child(5) { width: 13%; }
+  .sales-table th:nth-child(5) { width: 16%; }
   .sales-table th:nth-child(6) { width: 4%; }
   .sales-table th:nth-child(7) { width: 8%; }
-  .sales-table th:nth-child(8) { width: 10%; }
+  .sales-table th:nth-child(8) { width: 8.5%; }
   .sales-table th:nth-child(10) { width: 10%; }
-  .sales-table th:nth-child(12) { width: 6%; }
-  .sales-table th:nth-child(13) { width: 21%; }
+  .sales-table th:nth-child(12) { width: 5.5%; }
+  .sales-table th:nth-child(13) { width: 21.5%; }
 
   .orders-table th:nth-child(7),
   .orders-table td:nth-child(7),
@@ -4286,12 +4462,12 @@ td.cell-wrap {
     display: none;
   }
 
-  .sales-table th:nth-child(1) { width: 6%; }
+  .sales-table th:nth-child(1) { width: 4%; }
   .sales-table th:nth-child(3) { width: 12%; }
-  .sales-table th:nth-child(4) { width: 16%; }
-  .sales-table th:nth-child(5) { width: 12%; }
+  .sales-table th:nth-child(4) { width: 14%; }
+  .sales-table th:nth-child(5) { width: 17%; }
   .sales-table th:nth-child(6) { width: 6%; }
-  .sales-table th:nth-child(8) { width: 14%; }
+  .sales-table th:nth-child(8) { width: 13%; }
   .sales-table th:nth-child(10) { width: 10%; }
   .sales-table th:nth-child(13) { width: 24%; }
 
@@ -4313,7 +4489,7 @@ td.cell-wrap {
 @media (min-width: 1101px) and (max-width: 1250px) {
   .sales-table th:nth-child(1) { width: 5%; }
   .sales-table th:nth-child(4) { width: 13%; }
-  .sales-table th:nth-child(5) { width: 12%; }
+  .sales-table th:nth-child(5) { width: 14.5%; }
   .sales-table th:nth-child(6) { width: 5%; }
   .sales-table th:nth-child(10) { width: 9%; }
   .sales-table th:nth-child(12) { width: 7%; }

@@ -162,6 +162,11 @@ function setupDetailsTotal(details: SetupDetails): number {
   return Object.values(details).reduce((sum, value) => sum + (Number(value) || 0), 0);
 }
 
+// 前段取り is entered only through 前段取り内訳 and counts only while the row's box is ticked.
+function effectiveSetup(row: ProcessRow): number {
+  return row.setupDetailsEnabled ? Number(row.setup) || 0 : 0;
+}
+
 function optionAdd(options: Option[], value: string): number {
   return options.find((option) => option.value === value)?.add ?? 0;
 }
@@ -175,6 +180,27 @@ function quantityAdd(quantity: number, pValue: number): number {
 
 function roundTo(value: number, unit: number): number {
   return Math.round(value / unit) * unit;
+}
+
+// Setup fields of a saved process row. Rows saved with the box unticked keep their 内訳 (so
+// ticking again restores it) but count 0 h. Hours typed straight into the row before 前段取り
+// became 内訳-only, and AI drafts, have no 内訳: they stay ticked so the saved total holds.
+function loadedSetup(
+  raw: Record<string, unknown>,
+): Pick<ProcessRow, "setup" | "setupDetails" | "setupDetailsEnabled"> {
+  const setupDetails: SetupDetails = {
+    ...emptySetupDetails(),
+    ...(raw.setupDetails as Partial<SetupDetails> | undefined),
+  };
+  const detailsTotal = setupDetailsTotal(setupDetails);
+  const savedSetup = Number(raw.setup) || 0;
+  const ticked =
+    typeof raw.setupDetailsEnabled === "boolean" ? raw.setupDetailsEnabled : detailsTotal > 0;
+  return {
+    setup: detailsTotal > 0 ? detailsTotal : savedSetup,
+    setupDetails,
+    setupDetailsEnabled: ticked || (detailsTotal === 0 && savedSetup > 0),
+  };
 }
 
 function newRow(id: number, index: number, quantity: number): ProcessRow {
@@ -329,16 +355,7 @@ export default function QuoteCalculator({
               id: index + 1,
               process: baseProcess,
               sub: String(raw.sub ?? subProcess),
-              setup: Number(raw.setup) || 0,
-              setupDetails: {
-                ...emptySetupDetails(),
-                ...(raw.setupDetails as Partial<SetupDetails> | undefined),
-              },
-              setupDetailsEnabled:
-                Boolean(raw.setupDetailsEnabled) ||
-                Object.values((raw.setupDetails as Record<string, unknown>) || {}).some(
-                  (value) => Number(value) > 0,
-                ),
+              ...loadedSetup(raw),
               setupBasis: String(raw.setupBasis || ""),
               program: Number(raw.program) || 0,
               post: Number(raw.post) || 0,
@@ -452,6 +469,7 @@ export default function QuoteCalculator({
             sub: raw.sub || "",
             name: raw.name || "",
             setup: Number(raw.setup) || 0,
+            setupDetailsEnabled: (Number(raw.setup) || 0) > 0,
             setupBasis: raw.basis || "",
             program: Number(raw.program) || 0,
             post: Number(raw.post) || 0,
@@ -497,14 +515,15 @@ export default function QuoteCalculator({
   const recoveryFactor = Math.min(100, Math.max(0, Number(initialRate) || 0)) / 100;
 
   const rowResults = rows.map((row) => {
+    const setup = effectiveSetup(row);
     const baseTime =
-      Number(row.setup) +
+      setup +
       Number(row.program) +
       Number(row.post) +
       Number(row.firstCheck) +
       Number(row.processing) * orderQuantity;
     const time =
-      Number(row.setup) * recoveryFactor +
+      setup * recoveryFactor +
       Number(row.program) * recoveryFactor +
       Number(row.post) +
       Number(row.firstCheck) +
@@ -661,7 +680,7 @@ export default function QuoteCalculator({
           process: row.process,
           sub: row.sub,
           name: row.name,
-          setup: Number(row.setup) || 0,
+          setup: effectiveSetup(row),
           setupDetails: row.setupDetails,
           setupDetailsEnabled: row.setupDetailsEnabled,
           setupBasis: row.setupBasis,
@@ -1122,16 +1141,28 @@ export default function QuoteCalculator({
                                   aria-label={`明細${index + 1}の前段取り内訳を使用`}
                                 />
                               ) : null}
-                              <input
-                                type="number"
-                                min={0}
-                                step="0.25"
-                                value={row[key]}
-                                onFocus={(event) => event.currentTarget.select()}
-                                onChange={(event) =>
-                                  updateRow(row.id, key, Number(event.target.value))
-                                }
-                              />
+                              {key === "setup" ? (
+                                <input
+                                  type="number"
+                                  className="calc-setup-value"
+                                  value={effectiveSetup(row)}
+                                  readOnly
+                                  tabIndex={-1}
+                                  title="前段取りは下の「前段取り内訳」で入力します"
+                                  aria-label={`明細${index + 1}の前段取り時間（内訳の合計）`}
+                                />
+                              ) : (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="0.25"
+                                  value={row[key]}
+                                  onFocus={(event) => event.currentTarget.select()}
+                                  onChange={(event) =>
+                                    updateRow(row.id, key, Number(event.target.value))
+                                  }
+                                />
+                              )}
                             </td>
                             {key === "setup" ? (
                               <td>
@@ -1192,7 +1223,7 @@ export default function QuoteCalculator({
                     {rows.filter((row) => row.setupDetailsEnabled).length === 0 ? (
                       <tr>
                         <td colSpan={10} className="small muted">
-                          前段取り内訳を使用する工程にチェックを入れてください。
+                          前段取りは、上の表で☑を入れた工程にだけ、ここから入力します。
                         </td>
                       </tr>
                     ) : null}
@@ -1232,6 +1263,16 @@ export default function QuoteCalculator({
                   </tbody>
                 </table>
               </div>
+              {rows.some(
+                (row) =>
+                  row.setupDetailsEnabled &&
+                  row.setup > 0 &&
+                  setupDetailsTotal(row.setupDetails) === 0,
+              ) ? (
+                <p className="small muted calc-setup-note">
+                  内訳が未入力の工程は、保存済みの前段取り時間（合計欄）をそのまま使います。内訳を入力すると、その合計に置き換わります。
+                </p>
+              ) : null}
             </div>
 
             <div className="calc-subtotals">
