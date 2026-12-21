@@ -3873,6 +3873,48 @@ tbody tr:hover {
   padding: 4px 6px;
 }
 
+/* Every column has a width, so when the table is wider than their sum the browser shares the
+   spare width among all of them in proportion and 品名 no longer takes all of it. 品名 goes back
+   to taking whatever is left only where the sum would not fit (see the media queries below). */
+.quote-history-table .qh-col-no { width: 32px; }
+.quote-history-table .qh-col-date { width: 72px; }
+.quote-history-table .qh-col-customer { width: 96px; }
+.quote-history-table .qh-col-name { width: 220px; }
+.quote-history-table .qh-col-contact { width: 50px; }
+.quote-history-table .qh-col-source { width: 50px; }
+.quote-history-table .qh-col-qty { width: 34px; }
+.quote-history-table .qh-col-size { width: 48px; }
+.quote-history-table .qh-col-competitor { width: 66px; }
+.quote-history-table .qh-col-chuck { width: 56px; }
+.quote-history-table .qh-col-model { width: 78px; }
+.quote-history-table .qh-col-difficulty { width: 46px; }
+.quote-history-table .qh-col-charge { width: 62px; }
+.quote-history-table .qh-col-amount { width: 72px; }
+.quote-history-table .qh-col-judgment { width: 56px; }
+.quote-history-table .qh-col-action { width: 46px; }
+
+/* 時間チャージ: on two lines (時間 / チャージ) only when the column is too narrow for one. */
+.quote-history-table th.qh-th-wrap {
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.2;
+}
+
+/* All 16 columns shown but under 1500px: the other columns already need 864px. */
+@media (min-width: 1351px) and (max-width: 1499px) {
+  .quote-history-table .qh-col-name { width: auto; }
+}
+
+/* 1101–1199px: the 11 columns need 790px but the table is narrower. ≤1100px: fewer columns. */
+@media (max-width: 1199px) {
+  .quote-history-table .qh-col-name { width: auto; }
+}
+
+/* Phones: scroll sideways inside .table-wrap rather than squeezing 品名 to nothing. */
+@media (max-width: 640px) {
+  .quote-history-table { min-width: 640px; }
+}
+
 @media (max-width: 1350px) {
   .quote-history-table col:nth-child(8),
   .quote-history-table col:nth-child(9),

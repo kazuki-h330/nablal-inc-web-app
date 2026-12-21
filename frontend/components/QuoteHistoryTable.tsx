@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import Pagination from "@/components/Pagination";
-import { formatDate, yen } from "@/lib/format";
+import { customerDisplayName, formatDate, shortCustomerName, yen } from "@/lib/format";
 import type { Customer, Quote } from "@/lib/types";
 
 const PAGE_SIZE = 30;
@@ -98,12 +98,18 @@ export default function QuoteHistoryTable({
     setPage(1);
   }
 
-  const customerNameById = useMemo(
-    () => new Map(customers.map((customer) => [customer.id, customer.name])),
+  const customerById = useMemo(
+    () => new Map(customers.map((customer) => [customer.id, customer])),
     [customers],
   );
+  /** Full customer name, as in the 顧客マスタ filter. */
   const quoteCustomerName = (quote: Quote) =>
-    customerNameById.get(quote.customer_id) ?? quote.customer_name;
+    customerById.get(quote.customer_id)?.name ?? quote.customer_name;
+  /** Short name for the table (as in 納品台帳): the customer's 表示名, else without 株式会社 etc. */
+  const quoteCustomerLabel = (quote: Quote) => {
+    const customer = customerById.get(quote.customer_id);
+    return customer ? customerDisplayName(customer) : shortCustomerName(quote.customer_name);
+  };
 
   const options = useMemo(
     () => ({
@@ -148,12 +154,12 @@ export default function QuoteHistoryTable({
         if (filters.machine && (quote.machine ?? "") !== filters.machine) return false;
         if (filters.software && (quote.software ?? "") !== filters.software) return false;
         if (!needle) return true;
-        return [quote.quote_no, quoteCustomerName(quote), quote.project_name, quote.contact_person, quote.order_source, quote.notes]
+        return [quote.quote_no, quoteCustomerName(quote), quoteCustomerLabel(quote), quote.project_name, quote.contact_person, quote.order_source, quote.notes]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(needle));
       })
       .sort((a, b) => b.quote_date.localeCompare(a.quote_date) || b.id - a.id);
-  }, [quotes, filters]);
+  }, [quotes, filters, customerById]);
 
   const acceptedCount = filtered.filter((quote) =>
     ["受注", "特急受注"].includes(quoteJudgment(quote)),
@@ -304,25 +310,25 @@ export default function QuoteHistoryTable({
           </div>
           <div className="table-wrap" style={{ marginTop: 6 }}>
             <table className="quote-history-table">
-              {/* Fixed widths add up to 900px; 品名 takes the rest (76px on a 1366px screen, more on
-                  wider ones and when 5 columns hide at ≤1350px) and wraps instead of being cut off. */}
+              {/* Widths are in globals.css (.qh-col-*): spare width is shared by every column,
+                  so 品名 no longer gets all of it on wide screens. */}
               <colgroup>
-                <col style={{ width: 32 }} />
-                <col style={{ width: 72 }} />
-                <col style={{ width: 103 }} />
-                <col />
-                <col style={{ width: 55 }} />
-                <col style={{ width: 54 }} />
-                <col style={{ width: 34 }} />
-                <col style={{ width: 48 }} />
-                <col style={{ width: 66 }} />
-                <col style={{ width: 56 }} />
-                <col style={{ width: 78 }} />
-                <col style={{ width: 46 }} />
-                <col style={{ width: 80 }} />
-                <col style={{ width: 72 }} />
-                <col style={{ width: 58 }} />
-                {onCopy ? <col style={{ width: 46 }} /> : null}
+                <col className="qh-col-no" />
+                <col className="qh-col-date" />
+                <col className="qh-col-customer" />
+                <col className="qh-col-name" />
+                <col className="qh-col-contact" />
+                <col className="qh-col-source" />
+                <col className="qh-col-qty" />
+                <col className="qh-col-size" />
+                <col className="qh-col-competitor" />
+                <col className="qh-col-chuck" />
+                <col className="qh-col-model" />
+                <col className="qh-col-difficulty" />
+                <col className="qh-col-charge" />
+                <col className="qh-col-amount" />
+                <col className="qh-col-judgment" />
+                {onCopy ? <col className="qh-col-action" /> : null}
               </colgroup>
               <thead>
                 <tr>
@@ -338,7 +344,9 @@ export default function QuoteHistoryTable({
                   <th>チャック</th>
                   <th>ビジモデ</th>
                   <th>難易度</th>
-                  <th className="num">時間チャージ</th>
+                  <th className="num qh-th-wrap">
+                    時間<wbr />チャージ
+                  </th>
                   <th className="num">見積金額</th>
                   <th>判定</th>
                   {onCopy ? <th className="quote-history-action">操作</th> : null}
@@ -354,7 +362,7 @@ export default function QuoteHistoryTable({
                     <td className="mono">{(safePage - 1) * PAGE_SIZE + index + 1}</td>
                     <td>{formatDate(quote.quote_date)}</td>
                     <td className="cell-wrap" style={{ fontWeight: 600 }} title={quoteCustomerName(quote)}>
-                      <div className="cell-clamp cell-clamp-2">{quoteCustomerName(quote)}</div>
+                      <div className="cell-clamp cell-clamp-2">{quoteCustomerLabel(quote) || "—"}</div>
                     </td>
                     <td className="cell-wrap" title={quote.project_name || ""}>
                       <div className="cell-clamp cell-clamp-4">{quote.project_name || "—"}</div>

@@ -326,7 +326,7 @@ export default function QuotePrintPage() {
         </div>
 
         <div className="invoice-amount-row quote-amount-row">
-          <span className="invoice-amount-label">御見積金額</span>
+          <span className="invoice-amount-label">御見積金額（税別）</span>
           <strong className="invoice-amount-value">{yen(totalAmount)}-</strong>
         </div>
 
