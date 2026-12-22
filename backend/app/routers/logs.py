@@ -36,7 +36,13 @@ def list_logs(
         q = q.filter(func.date(OperationLog.created_at) <= date_to)
 
     total = q.count()
-    items = q.order_by(OperationLog.created_at.desc()).offset(offset).limit(limit).all()
+    # id breaks ties so entries saved in the same instant never repeat or vanish across pages.
+    items = (
+        q.order_by(OperationLog.created_at.desc(), OperationLog.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return {
         "items": [OperationLogRead.model_validate(i) for i in items],
         "total": total,

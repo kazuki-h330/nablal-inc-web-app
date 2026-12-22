@@ -50,7 +50,7 @@ export default function LogsPage() {
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const pageSize = 15;
+  const pageSize = 30;
 
   async function load(p: number) {
     setLoading(true);
@@ -152,6 +152,7 @@ export default function LogsPage() {
                 <table>
                   <thead>
                     <tr>
+                      <th title="操作ログごとの番号（変わりません）">No.</th>
                       <th>日時</th>
                       <th>操作者</th>
                       <th>操作</th>
@@ -169,6 +170,8 @@ export default function LogsPage() {
                           style={{ cursor: clickable ? "pointer" : "default" }}
                           className={clickable ? "log-row-clickable" : ""}
                         >
+                          {/* The log's own id: permanent and never reused, unlike a row count. */}
+                          <td className="mono">{log.id}</td>
                           <td style={{ whiteSpace: "nowrap" }}>{fmtDate(log.created_at)}</td>
                           <td>{log.user_name || "—"}</td>
                           <td>
