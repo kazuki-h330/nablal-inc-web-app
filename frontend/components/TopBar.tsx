@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import NotificationBell from "@/components/NotificationBell";
 import UserAvatar from "@/components/UserAvatar";
 import { apiFetch } from "@/lib/api";
 import { USER_UPDATED_EVENT } from "@/lib/avatar";
@@ -115,63 +116,66 @@ export default function TopBar() {
         ))}
       </nav>
 
-      <div className="topbar-right" ref={ref}>
-        <button
-          className="topbar-user-btn"
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-haspopup="menu"
-        >
-          <UserAvatar user={user} />
-          <span className="topbar-name">{user?.name ?? "—"}</span>
-          <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
-            {roleLabel}
-          </span>
-          <svg className="topbar-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
+      <div className="topbar-right">
+        <NotificationBell role={user?.role} />
+        <div className="topbar-user" ref={ref}>
+          <button
+            className="topbar-user-btn"
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-haspopup="menu"
+          >
+            <UserAvatar user={user} />
+            <span className="topbar-name">{user?.name ?? "—"}</span>
+            <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
+              {roleLabel}
+            </span>
+            <svg className="topbar-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
 
-        {open && (
-          <div className="topbar-dropdown" role="menu">
-            <div className="topbar-dropdown-header">
-              <UserAvatar user={user} size={44} />
-              <div className="topbar-dropdown-identity">
-                <span className="topbar-dropdown-name">{user?.name}</span>
-                {user?.position && (
-                  <span className="topbar-dropdown-position">{user.position}</span>
-                )}
-                <span className="topbar-dropdown-email">{user?.email}</span>
-                <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
-                  {roleLabel}
-                </span>
+          {open && (
+            <div className="topbar-dropdown" role="menu">
+              <div className="topbar-dropdown-header">
+                <UserAvatar user={user} size={44} />
+                <div className="topbar-dropdown-identity">
+                  <span className="topbar-dropdown-name">{user?.name}</span>
+                  {user?.position && (
+                    <span className="topbar-dropdown-position">{user.position}</span>
+                  )}
+                  <span className="topbar-dropdown-email">{user?.email}</span>
+                  <span className={`topbar-role-badge topbar-role-${user?.role ?? "staff"}`}>
+                    {roleLabel}
+                  </span>
+                </div>
               </div>
-            </div>
-            <div className="topbar-dropdown-divider" />
-            <Link href="/settings?tab=profile" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
-              プロフィール画像
-            </Link>
-            <Link href="/settings?tab=password" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
-              パスワード変更
-            </Link>
-            {user?.role === "admin" && (
-              <Link href="/settings" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
-                システム設定
+              <div className="topbar-dropdown-divider" />
+              <Link href="/settings?tab=profile" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
+                プロフィール画像
               </Link>
-            )}
-            <div className="topbar-dropdown-divider" />
-            <button
-              className="topbar-dropdown-item topbar-dropdown-logout"
-              type="button"
-              role="menuitem"
-              onClick={logout}
-              disabled={loggingOut}
-            >
-              {loggingOut ? "ログアウト中..." : "ログアウト"}
-            </button>
-          </div>
-        )}
+              <Link href="/settings?tab=password" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
+                パスワード変更
+              </Link>
+              {user?.role === "admin" && (
+                <Link href="/settings" className="topbar-dropdown-item" role="menuitem" onClick={() => setOpen(false)}>
+                  システム設定
+                </Link>
+              )}
+              <div className="topbar-dropdown-divider" />
+              <button
+                className="topbar-dropdown-item topbar-dropdown-logout"
+                type="button"
+                role="menuitem"
+                onClick={logout}
+                disabled={loggingOut}
+              >
+                {loggingOut ? "ログアウト中..." : "ログアウト"}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

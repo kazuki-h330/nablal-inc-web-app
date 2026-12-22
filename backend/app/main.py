@@ -26,6 +26,7 @@ from .routers import (
     items,
     logs,
     monthly,
+    notifications,
     orders,
     quotes,
 )
@@ -126,6 +127,7 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("last_login_at", "TIMESTAMPTZ"),
         ("last_active_at", "TIMESTAMPTZ"),
         ("avatar", "TEXT"),
+        ("notifications_seen_at", "TIMESTAMPTZ"),
     ],
 }
 
@@ -176,7 +178,13 @@ app.add_middleware(GZipMiddleware, minimum_size=700)
 @app.middleware("http")
 async def clear_cache_on_write(request, call_next):
     response = await call_next(request)
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api"):
+    path = request.url.path
+    # Marking notifications read changes no business data, so cached reports stay valid.
+    if (
+        request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and path.startswith("/api")
+        and not path.startswith("/api/notifications")
+    ):
         clear_cache()
     return response
 
@@ -192,6 +200,7 @@ app.include_router(monthly.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
 app.include_router(imports.router, prefix="/api")
 app.include_router(logs.router, prefix="/api")
+app.include_router(notifications.router, prefix="/api")
 app.include_router(ai_quote.router, prefix="/api")
 
 
