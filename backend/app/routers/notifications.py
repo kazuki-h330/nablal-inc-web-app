@@ -260,7 +260,7 @@ def mark_notifications_seen(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Mark everything up to now read (the bell itself marks items one at a time)."""
+    """Mark everything up to now read (the bell's すべて既読 button)."""
     current_user.notifications_seen_at = utcnow()
     db.commit()
     return {"seen_at": current_user.notifications_seen_at}

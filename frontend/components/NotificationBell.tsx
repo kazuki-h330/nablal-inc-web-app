@@ -249,17 +249,38 @@ function Bell() {
     if (!item?.unread) return;
     setFeed((current) => (current ? markReadInFeed(current, key) : current));
     // keepalive lets the request finish when the click reloads the page.
-    const request = apiFetch("/notifications/read", {
-      method: "POST",
-      body: JSON.stringify({ keys: [key] }),
-      keepalive: true,
-    });
+    trackSave(
+      apiFetch("/notifications/read", {
+        method: "POST",
+        body: JSON.stringify({ keys: [key] }),
+        keepalive: true,
+      }),
+    );
+  }
+
+  function markAllRead() {
+    if (!feed || feed.unread_count === 0) return;
+    setFeed((current) =>
+      current
+        ? {
+            ...current,
+            unread_count: 0,
+            deadlines: current.deadlines.map((entry) => ({ ...entry, unread: false })),
+            activities: current.activities.map((entry) => ({ ...entry, unread: false })),
+          }
+        : current,
+    );
+    trackSave(apiFetch("/notifications/seen", { method: "POST" }));
+  }
+
+  // A reload waits for the save; if the save fails, the server's state is shown again.
+  function trackSave(request: Promise<unknown>) {
     pendingReads.current.add(request);
     request.then(
       () => pendingReads.current.delete(request),
       () => {
         pendingReads.current.delete(request);
-        load(); // Not saved: show the server's state again.
+        load();
       },
     );
   }
@@ -295,7 +316,12 @@ function Bell() {
         <div className="notif-panel" role="dialog" aria-label="通知">
           <div className="notif-head">
             <span className="notif-head-title">通知</span>
-            {feed && <span className="notif-head-note">納期は{feed.window_days}日先まで表示</span>}
+            <div className="notif-head-side">
+              {feed && <span className="notif-head-note">納期は{feed.window_days}日先まで表示</span>}
+              <button type="button" className="notif-read-all" onClick={markAllRead} disabled={unread === 0}>
+                すべて既読
+              </button>
+            </div>
           </div>
 
           <div className="notif-body">
