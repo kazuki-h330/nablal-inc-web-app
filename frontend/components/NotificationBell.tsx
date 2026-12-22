@@ -23,6 +23,7 @@ type DeadlineItem = {
 };
 
 type ActivityItem = {
+  key: string;
   id: number;
   action: string;
   user_name: string;
@@ -93,6 +94,40 @@ function deadlineSub(item: DeadlineItem) {
   return parts.join(" ・ ");
 }
 
+function withRead<T extends { key: string; unread: boolean }>(list: T[], key: string): T[] {
+  return list.map((entry) => (entry.key === key ? { ...entry, unread: false } : entry));
+}
+
+// Marks one item read and takes one off the count; an item already read changes nothing.
+function markReadInFeed(feed: NotificationFeed, key: string): NotificationFeed {
+  const wasUnread = [...feed.deadlines, ...feed.activities].some((entry) => entry.key === key && entry.unread);
+  if (!wasUnread) return feed;
+  return {
+    ...feed,
+    unread_count: Math.max(0, feed.unread_count - 1),
+    deadlines: withRead(feed.deadlines, key),
+    activities: withRead(feed.activities, key),
+  };
+}
+
+function ReadCheck({ unread, onRead }: { unread: boolean; onRead: () => void }) {
+  const label = unread ? "既読にする" : "既読";
+  return (
+    <button
+      type="button"
+      className={`notif-check${unread ? "" : " notif-check-done"}`}
+      onClick={onRead}
+      disabled={!unread}
+      aria-label={label}
+      title={label}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </button>
+  );
+}
+
 // The list pages read ?q= only when they load, so a link to the page already open must reload it.
 function ItemLink({
   href,
@@ -149,8 +184,11 @@ function Bell() {
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
   const ref = useRef<HTMLDivElement>(null);
+  const pendingReads = useRef(new Set<Promise<unknown>>());
 
   const load = useCallback(async () => {
+    // A read mark still on its way must be saved first, or the reload would show it unread again.
+    await Promise.allSettled([...pendingReads.current]);
     try {
       const data = await apiFetch<NotificationFeed>("/notifications");
       setFeed(data);
@@ -195,23 +233,40 @@ function Bell() {
     };
   }, [open, close]);
 
-  async function toggle() {
+  // Opening the panel marks nothing read; each item is marked when clicked or checked.
+  function toggle() {
     if (open) {
       close();
       return;
     }
     openRef.current = true;
     setOpen(true);
-    const data = await load();
-    if (data && data.unread_count > 0) {
-      try {
-        await apiFetch("/notifications/seen", { method: "POST" });
-        // Keep each item's unread mark while the panel is open; only the badge clears.
-        setFeed((current) => (current ? { ...current, unread_count: 0 } : current));
-      } catch {
-        // The badge simply stays until the next successful open.
-      }
-    }
+    load();
+  }
+
+  function markRead(key: string) {
+    const item = [...(feed?.deadlines ?? []), ...(feed?.activities ?? [])].find((entry) => entry.key === key);
+    if (!item?.unread) return;
+    setFeed((current) => (current ? markReadInFeed(current, key) : current));
+    // keepalive lets the request finish when the click reloads the page.
+    const request = apiFetch("/notifications/read", {
+      method: "POST",
+      body: JSON.stringify({ keys: [key] }),
+      keepalive: true,
+    });
+    pendingReads.current.add(request);
+    request.then(
+      () => pendingReads.current.delete(request),
+      () => {
+        pendingReads.current.delete(request);
+        load(); // Not saved: show the server's state again.
+      },
+    );
+  }
+
+  function openItem(key: string) {
+    markRead(key);
+    close();
   }
 
   const unread = feed?.unread_count ?? 0;
@@ -259,8 +314,8 @@ function Bell() {
                     {deadlines.map((item) => {
                       const badge = dueBadge(item.days_left);
                       return (
-                        <li key={item.key}>
-                          <ItemLink href={deadlineHref(item)} pathname={pathname} onNavigate={close}>
+                        <li key={item.key} className="notif-row">
+                          <ItemLink href={deadlineHref(item)} pathname={pathname} onNavigate={() => openItem(item.key)}>
                             <span className={`notif-dot${item.unread ? "" : " notif-dot-read"}`} aria-hidden="true" />
                             <span className={`notif-due notif-due-${badge.tone}`}>{badge.text}</span>
                             <span className="notif-main">
@@ -268,6 +323,7 @@ function Bell() {
                               <span className="notif-sub" title={deadlineSub(item)}>{deadlineSub(item)}</span>
                             </span>
                           </ItemLink>
+                          <ReadCheck unread={item.unread} onRead={() => markRead(item.key)} />
                         </li>
                       );
                     })}
@@ -296,14 +352,15 @@ function Bell() {
                         </>
                       );
                       return (
-                        <li key={item.id}>
+                        <li key={item.key} className="notif-row">
                           {href ? (
-                            <ItemLink href={href} pathname={pathname} onNavigate={close}>
+                            <ItemLink href={href} pathname={pathname} onNavigate={() => openItem(item.key)}>
                               {content}
                             </ItemLink>
                           ) : (
                             <div className="notif-item">{content}</div>
                           )}
+                          <ReadCheck unread={item.unread} onRead={() => markRead(item.key)} />
                         </li>
                       );
                     })}

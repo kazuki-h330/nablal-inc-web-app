@@ -1,24 +1,31 @@
 """Notifications for the bell next to the user avatar.
 
-Everything is worked out when asked for; the only thing stored is when each user last
-opened the bell (users.notifications_seen_at). Two kinds of item:
+The items are worked out when asked for. What is stored is which items each user has marked
+read (notification_reads), plus users.notifications_seen_at, before which everything counts
+as read. Two kinds of item:
 
 - deadlines: open 受注台帳 orders whose 納期 has passed or falls within DEADLINE_WINDOW_DAYS,
   and 納品台帳 rows whose 完了日 falls within the same window;
 - activity: business operations that other users recorded in 操作ログ.
 
+Deadlines are a daily reminder: marking one read lasts until the end of that day (JST), and it
+counts as unread again the next day while it is still due. Activity stays read.
+
 Every signed-in user sees the same deadlines and everyone else's activity, whatever their role.
 """
 
 from datetime import date, datetime, time, timedelta, timezone
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import OperationLog, Order, SalesRecord, User, utcnow
+from ..models import NotificationRead, OperationLog, Order, SalesRecord, User, utcnow
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -31,6 +38,16 @@ ACTIVITY_DAYS = 14
 ACTIVITY_LIMIT = 30
 
 OPEN_ORDER_STATUSES = ("open", "in_progress")
+
+# Read marks older than this affect nothing the bell shows (activity goes back ACTIVITY_DAYS,
+# a deadline's mark lasts one day), so they are cleared out.
+READ_KEEP_DAYS = 30
+
+ITEM_KEY_PATTERN = r"^(log|order|sales)-\d{1,12}$"
+
+
+class MarkReadRequest(BaseModel):
+    keys: list[Annotated[str, Field(pattern=ITEM_KEY_PATTERN)]] = Field(min_length=1, max_length=100)
 
 # Operations on business records; logins and account changes are left out.
 ACTIVITY_ACTIONS = (
@@ -82,9 +99,10 @@ def list_notifications(
     now = utcnow()
     today: date = now.astimezone(JST).date()
     horizon = today + timedelta(days=DEADLINE_WINDOW_DAYS)
+    start_of_today = datetime.combine(today, time.min, tzinfo=JST)
     seen_at = _aware(current_user.notifications_seen_at)
-    # Deadlines are a daily reminder: they count as unread again each day until opened.
-    deadlines_unread = seen_at is None or seen_at < datetime.combine(today, time.min, tzinfo=JST)
+    # Deadlines are a daily reminder: unless everything was marked read today, they start unread.
+    deadlines_unread = seen_at is None or seen_at < start_of_today
 
     orders = (
         db.query(Order)
@@ -156,6 +174,7 @@ def list_notifications(
     )
     activities = [
         {
+            "key": f"log-{log.id}",
             "id": log.id,
             "action": log.action,
             "user_name": log.user_name,
@@ -168,6 +187,27 @@ def list_notifications(
         }
         for log in logs
     ]
+
+    keys = [item["key"] for item in deadlines + activities]
+    read_at = (
+        {
+            row.item_key: _aware(row.read_at)
+            for row in db.query(NotificationRead).filter(
+                NotificationRead.user_id == current_user.id,
+                NotificationRead.item_key.in_(keys),
+            )
+        }
+        if keys
+        else {}
+    )
+    for item in deadlines:
+        read = read_at.get(item["key"])
+        # A deadline marked read on an earlier day is due a reminder again.
+        if read is not None and read >= start_of_today:
+            item["unread"] = False
+    for item in activities:
+        if item["key"] in read_at:
+            item["unread"] = False
 
     unread_count = sum(1 for item in deadlines if item["unread"]) + sum(
         1 for item in activities if item["unread"]
@@ -182,11 +222,45 @@ def list_notifications(
     }
 
 
+@router.post("/read")
+def mark_notifications_read(
+    payload: MarkReadRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Mark the given notifications read for the current user."""
+    now = utcnow()
+    keys = set(payload.keys)
+    db.query(NotificationRead).filter(
+        NotificationRead.user_id == current_user.id,
+        NotificationRead.read_at < now - timedelta(days=READ_KEEP_DAYS),
+    ).delete(synchronize_session=False)
+    existing = {
+        row.item_key: row
+        for row in db.query(NotificationRead).filter(
+            NotificationRead.user_id == current_user.id,
+            NotificationRead.item_key.in_(keys),
+        )
+    }
+    for key in keys:
+        if key in existing:
+            existing[key].read_at = now
+        else:
+            db.add(NotificationRead(user_id=current_user.id, item_key=key, read_at=now))
+    try:
+        db.commit()
+    except IntegrityError:
+        # A second click stored the same key first; the item is read either way.
+        db.rollback()
+    return {"read": sorted(keys)}
+
+
 @router.post("/seen")
 def mark_notifications_seen(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Mark everything up to now read (the bell itself marks items one at a time)."""
     current_user.notifications_seen_at = utcnow()
     db.commit()
     return {"seen_at": current_user.notifications_seen_at}

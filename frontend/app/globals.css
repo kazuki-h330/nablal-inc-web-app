@@ -609,6 +609,52 @@ a.notif-item:hover {
   background: var(--surface-2);
 }
 
+.notif-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.notif-row > .notif-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.notif-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--border-strong);
+  cursor: pointer;
+}
+
+.notif-check:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.notif-check:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.notif-check-done,
+.notif-check-done:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--primary);
+  cursor: default;
+}
+
 .notif-dot {
   flex-shrink: 0;
   width: 7px;

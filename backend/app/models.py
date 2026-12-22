@@ -25,7 +25,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # When the user last opened the notification bell; newer items count as unread.
+    # Notifications from before this time count as read (set by "mark everything read").
     notifications_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -500,6 +500,18 @@ class OperationLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
     user: Mapped[User | None] = relationship()
+
+
+class NotificationRead(Base):
+    """A bell notification one user has marked read, keyed like 'log-12', 'order-5' or 'sales-9'."""
+
+    __tablename__ = "notification_reads"
+    __table_args__ = (UniqueConstraint("user_id", "item_key", name="uq_notification_reads_user_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_key: Mapped[str] = mapped_column(String(40))
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
 class SalesRecord(Base):
