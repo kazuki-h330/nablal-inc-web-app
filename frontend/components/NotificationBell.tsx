@@ -43,9 +43,6 @@ type NotificationFeed = {
   activities: ActivityItem[];
 };
 
-// Few enough calls for the serverless backend, often enough that new items show within minutes.
-const POLL_MS = 2 * 60 * 1000;
-
 function dueBadge(days: number): { text: string; tone: "overdue" | "soon" | "later" } {
   if (days < 0) return { text: `${-days}日超過`, tone: "overdue" };
   if (days === 0) return { text: "今日", tone: "overdue" };
@@ -167,16 +164,14 @@ function Bell() {
 
   useEffect(() => {
     load();
-    // Refresh in the background, but not while the panel is open, so its unread marks stay put.
+    // No timed polling: a check every few minutes would keep the free Neon database from ever
+    // scaling to zero. Refresh only when the person comes back to the tab, and not while the
+    // panel is open, so its unread marks stay put.
     const refresh = () => {
       if (document.visibilityState === "visible" && !openRef.current) load();
     };
-    const timer = window.setInterval(refresh, POLL_MS);
     document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [load]);
 
   const close = useCallback(() => {
