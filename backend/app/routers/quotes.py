@@ -3,12 +3,13 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..auth import get_current_user
 from ..database import get_db
 from ..models import Customer, Delivery, Item, Order, OrderLine, Quote, QuoteLine, User
 from ..operation_log import log_operation
+from ..order_progress import recount_order
 from ..schemas import OrderRead, QuoteCreate, QuoteListRead, QuoteRead, QuoteUpdate
 from .orders import next_order_no
 
@@ -135,6 +136,8 @@ def ensure_order_for_quote(quote: Quote, db: Session) -> Order | None:
         lines=order_lines,
     )
     db.add(order)
+    # 納品台帳 rows for this customer and 品名 since the quote date can count for it.
+    recount_order(db, order)
     return order
 
 
@@ -146,7 +149,8 @@ def list_quotes(
     judgment: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[Quote]:
-    query = db.query(Quote).options(joinedload(Quote.customer))
+    # Lines load in one extra query for piece_price (見積単価) instead of one per quote.
+    query = db.query(Quote).options(joinedload(Quote.customer), selectinload(Quote.lines))
     if q and q.strip():
         needle = f"%{q.strip()}%"
         query = query.filter(

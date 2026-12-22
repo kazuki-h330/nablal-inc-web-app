@@ -12,7 +12,7 @@ import QuoteHistoryTable from "@/components/QuoteHistoryTable";
 import ReportView, { QUOTE_TABS_3D, QUOTE_TABS_L } from "@/components/ReportView";
 import { QuoteStatusBadge } from "@/components/StatusBadge";
 import { apiFetch, apiJson } from "@/lib/api";
-import { formatDate, today, yen } from "@/lib/format";
+import { formatDate, linePiecePrice, today, yen } from "@/lib/format";
 import type { Customer, Order, Quote } from "@/lib/types";
 
 type QuoteLineForm = {
@@ -1264,6 +1264,10 @@ export default function QuotesPage() {
                 <div>{detailQuote.charge !== null ? yen(detailQuote.charge) : "—"}</div>
               </div>
               <div>
+                <div className="small muted">単価</div>
+                <div>{detailQuote.piece_price != null ? yen(detailQuote.piece_price) : "—"}</div>
+              </div>
+              <div>
                 <div className="small muted">見積金額</div>
                 <div style={{ fontWeight: 600 }}>{yen(detailQuote.total_amount)}</div>
               </div>
@@ -1298,17 +1302,19 @@ export default function QuotesPage() {
                     <th>No.</th>
                     <th style={{ width: "50%" }}>内容</th>
                     <th>数量</th>
-                    <th>{detailQuote.origin === "L加工" ? "時間チャージ" : "単価（円）"}</th>
+                    <th>単価（円）</th>
                     <th style={{ textAlign: "right" }}>金額</th>
                   </tr>
                 </thead>
                 <tbody>
+                  {/* 単価 = 金額 ÷ 数量: imported L加工 lines keep the time charge as unit_price
+                      (shown above as 時間チャージ), so it is not the 単価. */}
                   {detailQuote.lines.map((line, index) => (
                     <tr key={line.id}>
                       <td className="mono">{index + 1}</td>
                       <td>{line.description || line.item_name || "—"}</td>
                       <td>{line.quantity}</td>
-                      <td>{yen(line.unit_price)}</td>
+                      <td>{yen(linePiecePrice(line))}</td>
                       <td className="num">{yen(line.line_total)}</td>
                     </tr>
                   ))}

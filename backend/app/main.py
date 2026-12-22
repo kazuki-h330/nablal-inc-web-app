@@ -12,6 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .cache import clear_cache
 from .config import settings
+from .data_migrations import run_data_migrations
 from .database import Base, engine
 from .quote_choices import normalize_quote_choices
 from .routers import (
@@ -152,6 +153,7 @@ async def lifespan(app: FastAPI):
     # Idempotent: rewrites imported "<800"-style choices once, then matches no rows.
     with engine.begin() as conn:
         normalize_quote_choices(conn)
+    run_data_migrations(engine)
     seed()
     yield
 

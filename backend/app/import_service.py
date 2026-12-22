@@ -41,6 +41,7 @@ from .models import (
     SalesRecord,
 )
 from .order_numbers import split_customer_order_no
+from .order_progress import recount_all
 from .quote_choices import form_choice
 
 
@@ -709,6 +710,9 @@ def parse_quotes(
         month = row["quote_date"].strftime("%Y%m")
         sequence[month] += 1
         quantity = row["quantity"] or 1
+        # The sheet's 見積金額 is for one piece (client, 2026-12-19); like every other quote,
+        # the line and the quote hold 単価 × 数量 (client approved 2026-12-22).
+        amount = row["amount"] * quantity
         quote = Quote(
             quote_no=f"Q-{month}-{code}{sequence[month]:03d}",
             customer_id=customer.id,
@@ -716,7 +720,7 @@ def parse_quotes(
             quote_date=row["quote_date"],
             status=quote_status(row["judgment"]),
             notes=origin,
-            total_amount=row["amount"],
+            total_amount=amount,
             source="legacy",
             origin=origin,
             judgment=row["judgment"],
@@ -741,7 +745,7 @@ def parse_quotes(
                     description=row["project_name"],
                     quantity=quantity,
                     unit_price=row["charge"],
-                    amount=row["amount"],
+                    amount=amount,
                 )
             ],
         )
@@ -979,6 +983,8 @@ def run_import(
         if sales_file:
             import_sales(db, sales_file, stats)
         if order_file or sales_file:
+            # Orders' 納品済 follow the 納品台帳, oldest order first (order_progress.py).
+            recount_all(db)
             recompute_monthly(db, stats)
         db.commit()
     except Exception:

@@ -128,6 +128,8 @@ export type Quote = {
   status: string;
   notes: string | null;
   total_amount: number;
+  // 見積単価 (見積金額 ÷ 数量); null for a quote with several lines.
+  piece_price: number | null;
   line_count: number;
   source: string;
   origin: string | null;

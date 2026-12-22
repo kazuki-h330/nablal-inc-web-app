@@ -2,6 +2,11 @@ export function yen(value: number): string {
   return `¥${value.toLocaleString("ja-JP")}`;
 }
 
+/** 単価 of a quote line: its amount for one piece (金額 ÷ 数量). */
+export function linePiecePrice(line: { line_total: number; quantity: number }): number {
+  return line.quantity ? Math.round(line.line_total / line.quantity) : line.line_total;
+}
+
 const itemNameCollator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
 
 export function compareItemNames(a: string, b: string): number {

@@ -8,6 +8,7 @@ from ..auth import get_current_user
 from ..database import get_db
 from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, User
 from ..operation_log import log_operation
+from ..order_progress import recount_item, recount_order
 from ..schemas import OrderCreate, OrderRead, OrderUpdate
 from .deliveries import next_delivery_no
 
@@ -147,6 +148,8 @@ def create_order(payload: OrderCreate, request: Request, db: Session = Depends(g
     db.flush()
     if order.status == "completed":
         complete_order(db, order)
+    # 納品台帳 rows newer than older orders can fill can now count for this one.
+    recount_order(db, order)
     log_operation(db, user=current_user, action="create_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
     db.commit()
     db.refresh(order)
@@ -196,6 +199,8 @@ def update_order(order_id: int, payload: OrderUpdate, request: Request, db: Sess
     db.flush()
     if order.status == "completed":
         complete_order(db, order)
+    # A new 受注日, status or 明細 changes which order each 納品台帳 row counts for.
+    recount_order(db, order)
 
     log_operation(db, user=current_user, action="update_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
     db.commit()
@@ -214,5 +219,9 @@ def delete_order(order_id: int, request: Request, db: Session = Depends(get_db),
             detail="納品記録があるため削除できません。先に納品記録を削除してください。",
         )
     log_operation(db, user=current_user, action="delete_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
+    groups = {(order.customer_id, line.item_name) for line in order.lines if line.item_name}
     db.delete(order)
+    # The 納品台帳 rows that counted for it now count for the next order.
+    for customer_id, item_name in groups:
+        recount_item(db, customer_id, item_name)
     db.commit()

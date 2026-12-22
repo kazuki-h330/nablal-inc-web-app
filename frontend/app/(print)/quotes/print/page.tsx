@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import PrintIssuer from "@/components/PrintIssuer";
 import { apiFetch } from "@/lib/api";
-import { estimatedNoteLines, formatDate, yen } from "@/lib/format";
+import { estimatedNoteLines, formatDate, linePiecePrice, yen } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 
 function jpDate(value: string | null | undefined): string {
@@ -149,32 +149,19 @@ export default function QuotePrintPage() {
     unitPrice: number;
     lineTotal: number;
   };
-  // Excel-imported quotes store the time charge as the line's unit price and the 見積金額 for one
-  // piece as its amount (the client confirmed 2026-12-19: SB300-L1, 5個 × ¥71,000 = ¥355,000),
-  // so their lines print as 見積金額 × 数量.
+  // Excel-imported quotes keep the time charge as the line's unit price, so their 単価 is the
+  // line amount ÷ 数量 (SB300-L1: ¥355,000 ÷ 5個 = ¥71,000, as the client confirmed 2026-12-19).
   const lines: PrintLine[] = quotes.flatMap((quote) =>
-    quote.lines.map((line) => {
-      const imported = quote.source === "legacy";
-      return {
-        key: `${quote.id}-${line.id}`,
-        description: line.description || line.item_name || "",
-        quantity: line.quantity,
-        unit: quote.unit || "個",
-        unitPrice: imported ? line.line_total : line.unit_price,
-        lineTotal: imported ? line.line_total * line.quantity : line.line_total,
-      };
-    }),
+    quote.lines.map((line) => ({
+      key: `${quote.id}-${line.id}`,
+      description: line.description || line.item_name || "",
+      quantity: line.quantity,
+      unit: quote.unit || "個",
+      unitPrice: quote.source === "legacy" ? linePiecePrice(line) : line.unit_price,
+      lineTotal: line.line_total,
+    })),
   );
-  const totalAmount = quotes.reduce(
-    (sum, quote) =>
-      sum +
-      (quote.source === "legacy"
-        ? lines
-            .filter((line) => line.key.startsWith(`${quote.id}-`))
-            .reduce((quoteSum, line) => quoteSum + line.lineTotal, 0)
-        : quote.total_amount),
-    0,
-  );
+  const totalAmount = quotes.reduce((sum, quote) => sum + quote.total_amount, 0);
   const rows: Array<PrintLine | null> = [...lines];
   while (rows.length < 10) rows.push(null);
 

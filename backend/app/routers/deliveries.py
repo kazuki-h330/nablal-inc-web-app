@@ -7,6 +7,7 @@ from ..database import get_db
 from ..models import Customer, Delivery, DeliveryLine, Order, OrderLine, SalesRecord, User
 from ..naming import customer_display_name
 from ..operation_log import log_operation
+from ..order_progress import recount_order
 from ..schemas import DeliveryCreate, DeliveryRead
 
 router = APIRouter(
@@ -155,6 +156,7 @@ def create_delivery(payload: DeliveryCreate, request: Request, db: Session = Dep
     )
     db.add(delivery)
     db.flush()
+    tied_existing = False
     for delivery_line, order_line in line_pairs:
         total = delivery_line.quantity * order_line.unit_price
         existing = find_existing_sales(
@@ -167,6 +169,7 @@ def create_delivery(payload: DeliveryCreate, request: Request, db: Session = Dep
         )
         if existing:
             existing.delivery_line_id = delivery_line.id
+            tied_existing = True
             continue
         db.add(
             SalesRecord(
@@ -186,6 +189,9 @@ def create_delivery(payload: DeliveryCreate, request: Request, db: Session = Dep
             )
         )
     update_order_status(order)
+    # A 納品台帳 row now tied to this 納品 counts through it instead of against the oldest order
+    # (order_progress.py); force, in case it was the 品名's last untied row.
+    recount_order(db, order, force=tied_existing)
     log_operation(db, user=current_user, action="create_delivery", target_type="delivery", target_id=delivery.id, target_label=delivery.delivery_no, request=request)
     db.commit()
     db.refresh(delivery)
@@ -207,6 +213,7 @@ def delete_delivery(delivery_id: int, request: Request, db: Session = Depends(ge
         raise HTTPException(status_code=404, detail="納品記録が見つかりません。")
 
     order = delivery.order
+    untied = False
     for line in delivery.lines:
         order_line = db.get(OrderLine, line.order_line_id)
         if order_line:
@@ -221,10 +228,13 @@ def delete_delivery(delivery_id: int, request: Request, db: Session = Depends(ge
                 db.delete(sales)
             else:
                 sales.delivery_line_id = None
+                untied = True
 
     log_operation(db, user=current_user, action="delete_delivery", target_type="delivery", target_id=delivery.id, target_label=delivery.delivery_no, request=request)
     db.delete(delivery)
     update_order_status(order)
+    # Untied 納品台帳 rows count against the oldest order again (order_progress.py).
+    recount_order(db, order, force=untied)
     db.commit()
 
 
@@ -248,11 +258,13 @@ def cancel_delivery_line(
     linked_sales = (
         db.query(SalesRecord).filter(SalesRecord.delivery_line_id == line.id).all()
     )
+    untied = False
     for sales in linked_sales:
         if sales.source_name == "納品連携":
             db.delete(sales)
         else:
             sales.delivery_line_id = None
+            untied = True
     db.delete(line)
     db.flush()
     remaining_lines = (
@@ -262,4 +274,6 @@ def cancel_delivery_line(
         db.delete(delivery)
 
     update_order_status(order)
+    # Untied 納品台帳 rows count against the oldest order again (order_progress.py).
+    recount_order(db, order, force=untied)
     db.commit()

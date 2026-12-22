@@ -352,6 +352,8 @@ class QuoteListRead(BaseModel):
     status: str
     notes: str | None
     total_amount: int
+    # 見積単価 (見積金額 ÷ 数量); None for a quote with several lines.
+    piece_price: int | None = None
     source: str
     origin: str | None
     judgment: str | None

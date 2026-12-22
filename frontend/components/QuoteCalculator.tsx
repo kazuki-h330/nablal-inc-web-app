@@ -344,7 +344,8 @@ export default function QuoteCalculator({
           optionAdd(BUSY_OPTIONS, busyValue) -
           optionAdd(RESULT_OPTIONS, resultValue),
       );
-      const legacyHours = charge > 0 ? source.total_amount / charge : 0;
+      // Hours for one piece: the 見積金額 is 単価 × 数量, and 単価 = hours × time charge.
+      const legacyHours = charge > 0 ? source.total_amount / quantity / charge : 0;
       const savedRows: ProcessRow[] = Array.isArray(source.process_rows)
         ? source.process_rows.map((raw, index) => {
             const rawProcess = String(raw.process || `L${index + 1}`);

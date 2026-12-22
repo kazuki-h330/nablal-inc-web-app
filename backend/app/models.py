@@ -233,6 +233,14 @@ class Quote(Base):
         return len(self.lines)
 
     @property
+    def piece_price(self) -> int | None:
+        """見積単価: the 見積金額 for one piece. Only a single-line quote has one."""
+        if len(self.lines) != 1:
+            return None
+        line = self.lines[0]
+        return round(line.line_total / line.quantity) if line.quantity else None
+
+    @property
     def process_rows(self) -> list[dict]:
         try:
             value = json.loads(self.process_rows_json or "[]")
@@ -512,6 +520,15 @@ class NotificationRead(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     item_key: Mapped[str] = mapped_column(String(40))
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class DataMigration(Base):
+    """A one-time data fix that has run (see data_migrations.py), so it never runs twice."""
+
+    __tablename__ = "data_migrations"
+
+    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class SalesRecord(Base):

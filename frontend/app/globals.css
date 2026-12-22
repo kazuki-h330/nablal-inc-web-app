@@ -4232,6 +4232,7 @@ tbody tr:hover {
 .quote-history-table .qh-col-model { width: 78px; }
 .quote-history-table .qh-col-difficulty { width: 46px; }
 .quote-history-table .qh-col-charge { width: 62px; }
+.quote-history-table .qh-col-unit { width: 72px; }
 .quote-history-table .qh-col-amount { width: 72px; }
 .quote-history-table .qh-col-judgment { width: 56px; }
 .quote-history-table .qh-col-action { width: 46px; }
@@ -4243,13 +4244,9 @@ tbody tr:hover {
   line-height: 1.2;
 }
 
-/* All 16 columns shown but under 1500px: the other columns already need 864px. */
-@media (min-width: 1351px) and (max-width: 1499px) {
-  .quote-history-table .qh-col-name { width: auto; }
-}
-
-/* 1101–1199px: the 11 columns need 790px but the table is narrower. ≤1100px: fewer columns. */
-@media (max-width: 1199px) {
+/* Under 1600px the other columns' widths (936px with all 17 shown) leave less than 220px:
+   品名 takes whatever is left. */
+@media (max-width: 1599px) {
   .quote-history-table .qh-col-name { width: auto; }
 }
 
@@ -4258,7 +4255,8 @@ tbody tr:hover {
   .quote-history-table { min-width: 640px; }
 }
 
-@media (max-width: 1350px) {
+/* Under 1440px: drop サイズ・競合・チャック・ビジモデ・難易度 so 品名 keeps room. */
+@media (max-width: 1439px) {
   .quote-history-table col:nth-child(8),
   .quote-history-table col:nth-child(9),
   .quote-history-table col:nth-child(10),
@@ -4278,13 +4276,25 @@ tbody tr:hover {
   }
 }
 
-@media (max-width: 900px) {
+/* Under 1200px (the sidebar still shows down to 901px): also drop 担当者・発注元. */
+@media (max-width: 1199px) {
   .quote-history-table col:nth-child(5),
   .quote-history-table col:nth-child(6),
   .quote-history-table th:nth-child(5),
   .quote-history-table th:nth-child(6),
   .quote-history-table td:nth-child(5),
   .quote-history-table td:nth-child(6) {
+    display: none;
+  }
+}
+
+/* 901–1000px, the narrowest with the sidebar: also drop 時間チャージ (単価 and 見積金額 stay), and
+   below about 970px scroll sideways inside .table-wrap rather than squeeze 品名 under 120px. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .quote-history-table { min-width: 600px; }
+  .quote-history-table col:nth-child(13),
+  .quote-history-table th:nth-child(13),
+  .quote-history-table td:nth-child(13) {
     display: none;
   }
 }

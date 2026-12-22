@@ -326,6 +326,7 @@ export default function QuoteHistoryTable({
                 <col className="qh-col-model" />
                 <col className="qh-col-difficulty" />
                 <col className="qh-col-charge" />
+                <col className="qh-col-unit" />
                 <col className="qh-col-amount" />
                 <col className="qh-col-judgment" />
                 {onCopy ? <col className="qh-col-action" /> : null}
@@ -347,7 +348,8 @@ export default function QuoteHistoryTable({
                   <th className="num qh-th-wrap">
                     時間<wbr />チャージ
                   </th>
-                  <th className="num">見積金額</th>
+                  <th className="num" title="見積金額 ÷ 数量">単価</th>
+                  <th className="num" title="単価 × 数量">見積金額</th>
                   <th>判定</th>
                   {onCopy ? <th className="quote-history-action">操作</th> : null}
                 </tr>
@@ -380,6 +382,7 @@ export default function QuoteHistoryTable({
                     <td title={quote.business_model || ""}>{quote.business_model || "—"}</td>
                     <td title={quote.difficulty || ""}>{quote.difficulty || "—"}</td>
                     <td className="num">{quote.charge != null ? yen(quote.charge) : "—"}</td>
+                    <td className="num">{quote.piece_price != null ? yen(quote.piece_price) : "—"}</td>
                     <td className="num">{yen(quote.total_amount)}</td>
                     <td>
                       <span className={`judgment-tag ${judgmentClass(quoteJudgment(quote))}`}>

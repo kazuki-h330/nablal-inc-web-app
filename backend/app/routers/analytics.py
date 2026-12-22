@@ -11,6 +11,7 @@ from ..cache import get_cache, set_cache
 from ..database import get_db
 from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, Quote, SalesRecord, User
 from ..operation_log import log_operation
+from ..order_progress import customer_for_record, find_customer, recount_item
 from ..naming import customer_display_name, customer_name_keys
 from ..order_numbers import split_customer_order_no
 from ..schemas import (
@@ -527,49 +528,10 @@ def get_analytics(response: Response, db: Session = Depends(get_db)) -> Analytic
     return response
 
 
-def apply_manual_sales_to_order(
-    db: Session,
-    customer: Customer | None,
-    item_name: str | None,
-    quantity: int,
-    completion_date,
-) -> None:
-    """If a 納品台帳 entry matches an open order line, reflect the delivery there."""
-    if customer is None or not item_name or quantity <= 0:
-        return
-    orders = (
-        db.query(Order)
-        .filter(Order.customer_id == customer.id, Order.status.in_(("open", "in_progress")))
-        .all()
-    )
-    for order in orders:
-        if completion_date and order.order_date and completion_date < order.order_date:
-            continue
-        for line in order.lines:
-            remaining = max(0, line.quantity - line.delivered_quantity)
-            if line.item_name != item_name or remaining != quantity:
-                continue
-            line.delivered_quantity += quantity
-            order.status = (
-                "completed"
-                if all(item.delivered_quantity >= item.quantity for item in order.lines)
-                else "in_progress"
-            )
-            return
-
-
 @router.post("/sales", response_model=SalesRecordRead, status_code=201)
 def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> SalesRecord:
-    customer = (
-        db.query(Customer)
-        .filter(
-            or_(
-                Customer.name == payload.customer_name,
-                Customer.display_name == payload.customer_name,
-            )
-        )
-        .first()
-    )
+    # The form sends the short name, often derived rather than stored, so match every spelling.
+    customer = find_customer(db, payload.customer_name)
     record_name = customer_display_name(customer) if customer else payload.customer_name
     total = payload.total if payload.total is not None else payload.quantity * payload.unit_price
     duplicate_filters = [
@@ -603,9 +565,9 @@ def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Dep
         notes=notes,
     )
     db.add(record)
-    apply_manual_sales_to_order(
-        db, customer, payload.item_name, payload.quantity, payload.completion_date
-    )
+    if customer is not None:
+        # Counts against the oldest open order for this customer and 品名 (order_progress.py).
+        recount_item(db, customer.id, payload.item_name)
     db.flush()
     log_operation(db, user=current_user, action="create_sales", target_type="sales", target_id=record.id, target_label=payload.item_name, request=request)
     db.commit()
@@ -825,10 +787,22 @@ def update_sales_record(
     if not record:
         raise HTTPException(status_code=404, detail="売上データが見つかりません")
     data = payload.model_dump(exclude_unset=True)
+    # A row not tied to a 納品 record counts against orders (order_progress.py), and may move
+    # to another customer or 品名: recount the orders it counted for, then the ones it counts
+    # for now. A tied row is counted through its 納品 record instead.
+    counts_for_orders = record.delivery_line_id is None
+    old_customer = customer_for_record(db, record) if counts_for_orders else None
+    old_item = record.item_name
     for key, value in data.items():
         setattr(record, key, value)
     if "total" not in data and ("quantity" in data or "unit_price" in data):
         record.total = (record.quantity or 0) * (record.unit_price or 0)
+    if counts_for_orders:
+        if old_customer is not None:
+            recount_item(db, old_customer.id, old_item, force=True)
+        new_customer = customer_for_record(db, record)
+        if new_customer is not None:
+            recount_item(db, new_customer.id, record.item_name)
     log_operation(db, user=current_user, action="update_sales", target_type="sales", target_id=record.id, target_label=record.item_name, request=request)
     db.commit()
     db.refresh(record)
@@ -858,8 +832,15 @@ def delete_sales_record(record_id: int, request: Request, db: Session = Depends(
             if delivery and not delivery.lines:
                 db.delete(delivery)
 
+    customer = customer_for_record(db, record)
+    item_name = record.item_name
+    # A row not tied to a 納品 record counted against orders: recount without it, even if it
+    # was the 品名's last one.
+    counted_for_orders = record.delivery_line_id is None
     log_operation(db, user=current_user, action="delete_sales", target_type="sales", target_id=record.id, target_label=record.item_name, request=request)
     db.delete(record)
+    if customer is not None:
+        recount_item(db, customer.id, item_name, force=counted_for_orders)
     db.commit()
 
 

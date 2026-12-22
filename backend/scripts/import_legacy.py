@@ -470,6 +470,8 @@ def main() -> None:
 
             quantity = as_int(detail.get("数量")) if detail else as_int(row.get("数量"))
             charge = as_int(detail.get("時間チャージ")) if detail else as_int(row.get("時間チャージ"))
+            # 見積金額 is for one piece; the quote holds 単価 × 数量 like every other quote.
+            amount *= quantity or 1
             quote = Quote(
                 quote_no=f"Q-{year_month}-{quote_seq[year_month]:03d}",
                 customer_id=customer.id,
