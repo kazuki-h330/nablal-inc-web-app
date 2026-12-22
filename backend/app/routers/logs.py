@@ -21,12 +21,10 @@ def list_logs(
     limit: int = Query(default=200, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    _user: User = Depends(get_current_user),
 ):
+    # Every signed-in user sees the whole log, staff included (client request, 2026-12-22).
     q = db.query(OperationLog).filter(OperationLog.action != "login")
-
-    if current_user.role == "staff":
-        q = q.filter(OperationLog.user_id == current_user.id)
 
     if action:
         q = q.filter(OperationLog.action == action)

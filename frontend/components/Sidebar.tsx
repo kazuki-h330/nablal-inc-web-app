@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import NotificationBell from "@/components/NotificationBell";
+
 const NAV = [
   {
     href: "/dashboard", label: "ホーム", description: "売上と受注の状況を確認",
@@ -59,10 +61,14 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <Link href="/dashboard" className="sidebar-brand" aria-label="Nablal ホーム">
-        <img src="/nablal-logo.png" alt="Nablal Inc." width={900} height={157} />
-        <span className="sidebar-brand-sub">業務管理システム</span>
-      </Link>
+      <div className="sidebar-head">
+        <Link href="/dashboard" className="sidebar-brand" aria-label="Nablal ホーム">
+          <img src="/nablal-logo.png" alt="Nablal Inc." width={900} height={157} />
+          <span className="sidebar-brand-sub">業務管理システム</span>
+        </Link>
+        {/* On narrow screens the top bar is hidden, so the bell moves up here. */}
+        <NotificationBell placement="sidebar" />
+      </div>
 
       <nav className="nav" aria-label="メインメニュー">
         {NAV.map((item) => {

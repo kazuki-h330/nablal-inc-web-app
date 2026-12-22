@@ -117,7 +117,7 @@ export default function TopBar() {
       </nav>
 
       <div className="topbar-right">
-        <NotificationBell role={user?.role} />
+        <NotificationBell placement="topbar" />
         <div className="topbar-user" ref={ref}>
           <button
             className="topbar-user-btn"

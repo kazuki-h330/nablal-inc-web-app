@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { apiFetch } from "@/lib/api";
 import { shortCustomerName } from "@/lib/format";
@@ -122,7 +122,30 @@ function ItemLink({
   );
 }
 
-export default function NotificationBell({ role }: { role?: string }) {
+// Same breakpoint as globals.css, where the top bar is hidden and the sidebar becomes the page header.
+const MOBILE_QUERY = "(max-width: 900px)";
+
+function subscribeToWidth(onChange: () => void) {
+  const query = window.matchMedia(MOBILE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/**
+ * The bell is placed twice: in the top bar on wide screens and in the sidebar header on narrow ones.
+ * Only the copy that fits the current width renders, so there is one panel and one poller.
+ */
+export default function NotificationBell({ placement }: { placement: "topbar" | "sidebar" }) {
+  const narrow = useSyncExternalStore(
+    subscribeToWidth,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+  if ((placement === "sidebar") !== narrow) return null;
+  return <Bell />;
+}
+
+function Bell() {
   const pathname = usePathname();
   const [feed, setFeed] = useState<NotificationFeed | null>(null);
   const [failed, setFailed] = useState(false);
@@ -295,11 +318,9 @@ export default function NotificationBell({ role }: { role?: string }) {
             )}
           </div>
 
-          {role && role !== "staff" && (
-            <Link href="/logs" className="notif-foot" onClick={close}>
-              操作ログをすべて見る
-            </Link>
-          )}
+          <Link href="/logs" className="notif-foot" onClick={close}>
+            操作ログをすべて見る
+          </Link>
         </div>
       )}
     </div>

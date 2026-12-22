@@ -92,6 +92,11 @@ select:focus {
   border-right: 1px solid var(--border);
 }
 
+/* Wraps the logo and, on narrow screens, the notification bell; no box of its own on desktop. */
+.sidebar-head {
+  display: contents;
+}
+
 .sidebar-brand {
   display: block;
   margin: 0 4px 18px;
@@ -697,6 +702,30 @@ a.notif-item:hover {
 
 .notif-foot:hover {
   background: var(--surface-2);
+}
+
+/* Narrow screens: the top bar is hidden, so the bell sits at the right end of the logo row. */
+@media (max-width: 900px) {
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 4px 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-head .sidebar-brand {
+    margin: 0;
+    padding: 0 8px;
+    border-bottom: none;
+  }
+
+  /* The bell ends 20px from the screen edge; this centres a full-width panel (12px each side). */
+  .sidebar-head .notif-panel {
+    right: -8px;
+  }
 }
 
 /* ---- Settings user cards ---- */
