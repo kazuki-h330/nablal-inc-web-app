@@ -662,8 +662,8 @@ a.notif-item:hover {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   margin-right: 4px;
   padding: 0;
   border: 1.5px solid var(--border-strong);
