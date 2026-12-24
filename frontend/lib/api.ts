@@ -8,6 +8,20 @@ export class ApiError extends Error {
   }
 }
 
+function onLoginPage(): boolean {
+  return window.location.pathname.replace(/\/+$/, "") === "/login";
+}
+
+let redirectingToLogin = false;
+
+/** Opens the login screen; after logging in, the user comes back to this page (see app/login). */
+function redirectToLogin(): void {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
+  const next = window.location.pathname + window.location.search;
+  window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
@@ -19,6 +33,15 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       ...(options.headers ?? {}),
     },
   });
+
+  // 401 means there is no valid session (it expired, or the user logged out in another tab), so
+  // show the login screen rather than an empty page or a bare 「ログインが必要です」. Not for the
+  // login form itself, where 401 means a wrong ID or password.
+  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/login") && !onLoginPage()) {
+    redirectToLogin();
+    // Never settles, so the page keeps showing its loading state until the login screen opens.
+    return new Promise<T>(() => {});
+  }
 
   if (!res.ok) {
     let message = "エラーが発生しました。もう一度お試しください。";

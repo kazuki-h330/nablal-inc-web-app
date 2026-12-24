@@ -1,10 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiJson } from "@/lib/api";
 import type { User } from "@/lib/types";
+
+/** Where to go after logging in: the page the user was on when the session ran out, if any. */
+function nextPath(): string {
+  const next = new URLSearchParams(window.location.search).get("next");
+  // Only a path on this site: never another site ("//…") or the login page itself.
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\") || next.startsWith("/login")) {
+    return "/dashboard";
+  }
+  return next;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +22,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [returning, setReturning] = useState(false);
+
+  useEffect(() => {
+    // Sent here from another page because the session ran out (lib/api.ts).
+    setReturning(new URLSearchParams(window.location.search).has("next"));
+  }, []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,7 +35,7 @@ export default function LoginPage() {
     setError("");
     try {
       await apiJson<User>("/auth/login", "POST", { email: loginId, password });
-      router.replace("/dashboard");
+      router.replace(nextPath());
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "ログインに失敗しました。");
@@ -59,7 +75,11 @@ export default function LoginPage() {
           <p className="login-sub">アカウント情報を入力してください。</p>
 
           <form onSubmit={onSubmit}>
-            {error ? <div className="alert alert-error">{error}</div> : null}
+            {error ? (
+              <div className="alert alert-error">{error}</div>
+            ) : returning ? (
+              <div className="alert alert-info">続けるにはログインしてください。ログイン後、元の画面に戻ります。</div>
+            ) : null}
 
             <div className="field" style={{ marginBottom: 14 }}>
               <label htmlFor="login-id">ログインID</label>
