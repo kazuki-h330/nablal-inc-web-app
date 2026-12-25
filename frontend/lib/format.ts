@@ -45,7 +45,9 @@ export function formatDate(value: string | null | undefined): string {
 }
 
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  // The local date: toISOString() is UTC, which in Japan is still yesterday before 9:00.
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 const CORPORATE_AFFIXES = [

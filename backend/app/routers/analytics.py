@@ -554,7 +554,9 @@ def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Dep
         customer_code=customer.code if customer else None,
         customer_name=record_name,
         item_name=payload.item_name,
+        # The form fills 売上月 from 納品日 and this 締日 (QuickSalesModal); it may be changed by hand.
         sales_month=payload.sales_month,
+        closing_day=customer.closing_day if customer else None,
         completion_date=payload.completion_date,
         quantity=payload.quantity,
         unit=payload.unit or "個",

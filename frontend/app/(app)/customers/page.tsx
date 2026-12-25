@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Modal from "@/components/Modal";
 import Pagination from "@/components/Pagination";
 import { apiFetch, apiJson } from "@/lib/api";
+import { closingDayLabel, closingDayNumber } from "@/lib/closingDay";
 import { customerDisplayName, yen } from "@/lib/format";
 import type { Customer } from "@/lib/types";
 
@@ -16,6 +17,7 @@ type CustomerForm = {
   email: string;
   phone: string;
   address: string;
+  closing_day: string;
   is_active: boolean;
 };
 
@@ -27,8 +29,17 @@ const EMPTY_FORM: CustomerForm = {
   email: "",
   phone: "",
   address: "",
+  closing_day: "31",
   is_active: true,
 };
+
+// 締日 choices: 1-27, or 末日 (stored as "31"; blank and the 28th on also mean month end).
+const CLOSING_DAY_OPTIONS = Array.from({ length: 27 }, (_, index) => String(index + 1));
+
+function closingDayValue(value: string | null): string {
+  const day = closingDayNumber(value);
+  return day === null ? "31" : String(day);
+}
 
 const PAGE_SIZE = 30;
 
@@ -85,6 +96,7 @@ export default function CustomersPage() {
       email: customer.email ?? "",
       phone: customer.phone ?? "",
       address: customer.address ?? "",
+      closing_day: closingDayValue(customer.closing_day),
       is_active: customer.is_active,
     });
     setFormError("");
@@ -238,6 +250,7 @@ export default function CustomersPage() {
                     <th>担当者</th>
                     <th>電話</th>
                     <th>メール</th>
+                    <th>締日</th>
                     <th>状態</th>
                     <th style={{ textAlign: "right" }}>操作</th>
                   </tr>
@@ -265,6 +278,7 @@ export default function CustomersPage() {
                       <td>{customer.contact_name || "—"}</td>
                       <td>{customer.phone || "—"}</td>
                       <td>{customer.email || "—"}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{closingDayLabel(customer.closing_day)}</td>
                       <td>
                         <span className={`badge ${customer.is_active ? "badge-done" : "badge-cancel"}`}>
                           {customer.is_active ? "有効" : "無効"}
@@ -381,6 +395,25 @@ export default function CustomersPage() {
                 onChange={(event) => setField("phone", event.target.value)}
                 placeholder="例：03-1234-5678"
               />
+            </div>
+
+            <div className="field">
+              <label htmlFor="customer-closing-day">締日</label>
+              <select
+                id="customer-closing-day"
+                value={form.closing_day}
+                onChange={(event) => setField("closing_day", event.target.value)}
+              >
+                <option value="31">末日</option>
+                {CLOSING_DAY_OPTIONS.map((day) => (
+                  <option key={day} value={day}>
+                    {day}日
+                  </option>
+                ))}
+              </select>
+              <span className="hint">
+                納品台帳の売上月に使います。例：20日締めなら、21日以降の納品は翌月の売上になります。
+              </span>
             </div>
 
             <div className="field full">

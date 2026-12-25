@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
+import { closingDayLabel, salesMonthFor, salesMonthLabel } from "@/lib/closingDay";
 import { customerDisplayName, today, compareItemNames, shortCustomerName } from "@/lib/format";
 import type { Customer, Item, SalesRecord } from "@/lib/types";
 
@@ -89,6 +90,19 @@ export default function QuickSalesModal({
   }, [open, customers, record, copyFrom]);
 
   const total = Number(quantity) * Number(unitPrice);
+
+  // 売上月 follows 納品日 and the customer's 締日 (lib/closingDay.ts): filled in when either is
+  // changed, never when a row is opened, and it can still be changed by hand.
+  const selectedCustomer = customers.find((item) => item.id === customerId);
+  const closingLabel = selectedCustomer ? closingDayLabel(selectedCustomer.closing_day) : "";
+  const expectedMonth = selectedCustomer
+    ? salesMonthFor(completionDate, selectedCustomer.closing_day)
+    : null;
+
+  function fillSalesMonth(date: string, closingDay: string | null | undefined) {
+    const month = salesMonthFor(date, closingDay);
+    if (month) setSalesMonth(month);
+  }
 
   const customerItems = useMemo(
     () => items.filter((item) => item.customer_id === customerId),
@@ -192,7 +206,10 @@ export default function QuickSalesModal({
               id="quick-customer"
               value={customerId}
               onChange={(event) => {
-                setCustomerId(Number(event.target.value));
+                const nextId = Number(event.target.value);
+                setCustomerId(nextId);
+                const nextCustomer = customers.find((item) => item.id === nextId);
+                if (nextCustomer) fillSalesMonth(completionDate, nextCustomer.closing_day);
                 setItemName("");
                 setNewItemMode(false);
                 setUnitPrice(0);
@@ -223,6 +240,15 @@ export default function QuickSalesModal({
               onChange={(event) => setSalesMonth(event.target.value)}
               required
             />
+            {!selectedCustomer ? (
+              <span className="hint">顧客の締日と納品日から自動で入ります。</span>
+            ) : expectedMonth && expectedMonth !== salesMonth ? (
+              <span className="hint" style={{ color: "var(--warning)" }}>
+                納品日と締日（{closingLabel}締め）から計算すると{salesMonthLabel(expectedMonth)}です。
+              </span>
+            ) : (
+              <span className="hint">{closingLabel}締め。納品日から自動で入ります（変更できます）。</span>
+            )}
           </div>
           <div className="field full">
             <label htmlFor="quick-item">品名・案件名 *</label>
@@ -318,7 +344,10 @@ export default function QuickSalesModal({
               id="quick-completion"
               type="date"
               value={completionDate}
-              onChange={(event) => setCompletionDate(event.target.value)}
+              onChange={(event) => {
+                setCompletionDate(event.target.value);
+                fillSalesMonth(event.target.value, selectedCustomer?.closing_day);
+              }}
             />
           </div>
           <div className="field">

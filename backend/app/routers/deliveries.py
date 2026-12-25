@@ -3,6 +3,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
+from ..closing_day import sales_month_for
 from ..database import get_db
 from ..models import Customer, Delivery, DeliveryLine, Order, OrderLine, SalesRecord, User
 from ..naming import customer_display_name
@@ -157,6 +158,9 @@ def create_delivery(payload: DeliveryCreate, request: Request, db: Session = Dep
     db.add(delivery)
     db.flush()
     tied_existing = False
+    # After the customer's 締日 a 納品 is next month's sales (closing_day.py).
+    closing_day = order.customer.closing_day if order.customer else None
+    sales_month = sales_month_for(payload.delivery_date, closing_day)
     for delivery_line, order_line in line_pairs:
         total = delivery_line.quantity * order_line.unit_price
         existing = find_existing_sales(
@@ -176,7 +180,8 @@ def create_delivery(payload: DeliveryCreate, request: Request, db: Session = Dep
                 source_name="納品連携",
                 customer_code=order.customer.code if order.customer else None,
                 customer_name=customer_display_name(order.customer) if order.customer else None,
-                sales_month=payload.delivery_date.strftime("%Y-%m"),
+                sales_month=sales_month,
+                closing_day=closing_day,
                 completion_date=payload.delivery_date,
                 item_name=order_line.item_name,
                 quantity=delivery_line.quantity,

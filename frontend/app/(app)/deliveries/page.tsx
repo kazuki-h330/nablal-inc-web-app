@@ -6,8 +6,9 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Modal from "@/components/Modal";
 import Pagination from "@/components/Pagination";
 import { apiFetch, apiJson } from "@/lib/api";
+import { closingDayLabel, salesMonthFor, salesMonthLabel } from "@/lib/closingDay";
 import { formatDate, today } from "@/lib/format";
-import type { Delivery, DeliveryLine, Order } from "@/lib/types";
+import type { Customer, Delivery, DeliveryLine, Order } from "@/lib/types";
 
 type DeliveryFormLine = {
   order_line_id: number;
@@ -40,6 +41,7 @@ export default function DeliveriesPage() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
   const [sortOrder, setSortOrder] = useState("date_desc");
   const [loading, setLoading] = useState(true);
@@ -74,6 +76,13 @@ export default function DeliveriesPage() {
   useEffect(() => {
     loadAll("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    // Only for the 締日 under 納品日; the form works without it.
+    apiFetch<Customer[]>("/customers")
+      .then(setCustomers)
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -232,6 +241,13 @@ export default function DeliveriesPage() {
   const dateSortMark = sortOrder === "date_asc" ? "↑" : sortOrder === "date_desc" ? "↓" : "";
   const quantitySortMark =
     sortOrder === "quantity_asc" ? "↑" : sortOrder === "quantity_desc" ? "↓" : "";
+
+  // The 売上月 the server gives this 納品's 納品台帳 rows (backend closing_day.py).
+  const formCustomer = selectedOrder
+    ? customers.find((customer) => customer.id === selectedOrder.customer_id)
+    : undefined;
+  const formSalesMonth =
+    form && formCustomer ? salesMonthFor(form.delivery_date, formCustomer.closing_day) : null;
 
   return (
     <>
@@ -506,6 +522,12 @@ export default function DeliveriesPage() {
                   }
                   required
                 />
+                {formSalesMonth && formCustomer ? (
+                  <span className="hint">
+                    納品台帳の売上月：{salesMonthLabel(formSalesMonth)}（
+                    {closingDayLabel(formCustomer.closing_day)}締め）
+                  </span>
+                ) : null}
               </div>
 
               <div className="field">

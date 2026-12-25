@@ -33,6 +33,7 @@ export type Customer = {
   email: string | null;
   phone: string | null;
   address: string | null;
+  closing_day: string | null;
   is_active: boolean;
   total_amount: number | null;
   total_quantity: number | null;

@@ -4873,6 +4873,15 @@ td.cell-wrap {
   }
 }
 
+/* 顧客マスタ 締日 (column 8): wide screens only, so narrower ones keep the old fit (at 1101px the
+   table would scroll and at 901px the page). It is always in the edit form. */
+@media (max-width: 1199px) {
+  .customers-table th:nth-child(8),
+  .customers-table td:nth-child(8) {
+    display: none;
+  }
+}
+
 @media (min-width: 901px) and (max-width: 1000px) {
   .ledger-table.sales-table .table-actions {
     display: grid;

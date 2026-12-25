@@ -7,6 +7,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
+from ..closing_day import closing_day_number
 from ..database import get_db
 from ..models import Customer, Invoice, InvoiceLine, SalesRecord, User
 from ..operation_log import log_operation
@@ -55,11 +56,9 @@ def billing_period(customer: Customer, year_month: str) -> tuple[date, date]:
     year = int(year_month[:4])
     month = int(year_month[5:7])
     last_day = calendar.monthrange(year, month)[1]
-    try:
-        closing = int(str(customer.closing_day or "").strip())
-    except ValueError:
-        closing = last_day
-    if closing >= 28 or closing > last_day:
+    # Same rule as the 売上月 of a new 納品 (closing_day.sales_month_for).
+    closing = closing_day_number(customer.closing_day)
+    if closing is None:
         return date(year, month, 1), date(year, month, last_day)
     end = date(year, month, closing)
     if month == 1:

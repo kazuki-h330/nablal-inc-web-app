@@ -1,6 +1,8 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .closing_day import normalize_closing_day
 
 
 class LoginRequest(BaseModel):
@@ -75,11 +77,18 @@ class CustomerBase(BaseModel):
     email: str | None = None
     phone: str | None = None
     address: str | None = None
+    # 締日: None (未設定) or "31" is month end. Read back as stored; checked only on save.
+    closing_day: str | None = Field(default=None, max_length=20)
     is_active: bool = True
 
 
 class CustomerCreate(CustomerBase):
     code: str | None = Field(default=None, max_length=50)
+
+    @field_validator("closing_day", mode="before")
+    @classmethod
+    def check_closing_day(cls, value: object) -> str | None:
+        return normalize_closing_day(value)
 
 
 class CustomerUpdate(BaseModel):
@@ -90,7 +99,13 @@ class CustomerUpdate(BaseModel):
     email: str | None = None
     phone: str | None = None
     address: str | None = None
+    closing_day: str | None = Field(default=None, max_length=20)
     is_active: bool | None = None
+
+    @field_validator("closing_day", mode="before")
+    @classmethod
+    def check_closing_day(cls, value: object) -> str | None:
+        return normalize_closing_day(value)
 
 
 class CustomerRead(CustomerBase):
