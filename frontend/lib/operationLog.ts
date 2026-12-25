@@ -24,6 +24,12 @@ export const ACTION_LABELS: Record<string, string> = {
   reset_password: "パスワードリセット",
   change_password: "パスワード変更",
   update_avatar: "プロフィール画像変更",
+  login: "ログイン",
+  login_failed: "ログイン失敗",
+  login_locked: "ログインロック",
+  enable_2fa: "二段階認証の設定",
+  reset_2fa: "二段階認証のリセット",
+  unlock_user: "ロック解除",
 };
 
 export const TARGET_ROUTES: Record<string, string> = {

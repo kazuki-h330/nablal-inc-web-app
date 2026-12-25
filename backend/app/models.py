@@ -27,7 +27,21 @@ class User(Base):
     last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Notifications from before this time count as read (set by "mark everything read").
     notifications_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 二段階認証 (two_factor.py): the authenticator secret, set at the first login after this was
+    # added and in use once confirmed (otp_enabled_at). otp_last_step stops a code being used twice;
+    # otp_recovery holds the hashed 復旧コード.
+    otp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    otp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    otp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    otp_recovery: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Wrong passwords or codes in a row; at 5 the account is locked for a while (locked_until).
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    @property
+    def two_factor_enabled(self) -> bool:
+        return self.otp_enabled_at is not None
 
 
 class Customer(Base):

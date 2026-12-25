@@ -24,7 +24,8 @@ def list_logs(
     _user: User = Depends(get_current_user),
 ):
     # Every signed-in user sees the whole log, staff included (client request, 2026-12-22).
-    q = db.query(OperationLog).filter(OperationLog.action != "login")
+    # Logins and failed logins are in it too (client request, 2026-12-25: 二段階認証 work).
+    q = db.query(OperationLog)
 
     if action:
         q = q.filter(OperationLog.action == action)
@@ -54,7 +55,7 @@ def list_action_types(
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> list[str]:
-    rows = db.query(OperationLog.action).filter(OperationLog.action != "login").distinct().order_by(OperationLog.action).all()
+    rows = db.query(OperationLog.action).distinct().order_by(OperationLog.action).all()
     return [r[0] for r in rows]
 
 

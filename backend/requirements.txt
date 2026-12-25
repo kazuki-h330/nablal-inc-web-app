@@ -8,3 +8,5 @@ openpyxl>=3.1.5
 psycopg[binary]>=3.2.0
 anthropic>=2.22.0,<3
 pypdf>=5.0.0
+# QR code for setting up two-step login (pure Python, no other packages)
+segno>=1.6.0

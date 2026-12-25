@@ -129,6 +129,12 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("last_active_at", "TIMESTAMPTZ"),
         ("avatar", "TEXT"),
         ("notifications_seen_at", "TIMESTAMPTZ"),
+        ("otp_secret", "VARCHAR(64)"),
+        ("otp_enabled_at", "TIMESTAMPTZ"),
+        ("otp_last_step", "INTEGER"),
+        ("otp_recovery", "TEXT"),
+        ("failed_logins", "INTEGER DEFAULT 0 NOT NULL"),
+        ("locked_until", "TIMESTAMPTZ"),
     ],
 }
 

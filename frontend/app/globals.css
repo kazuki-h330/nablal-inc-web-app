@@ -944,6 +944,19 @@ a.notif-item:hover {
   margin-top: 0;
 }
 
+.settings-2fa-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 640px;
+  margin: 0;
+  line-height: 1.7;
+}
+
+.settings-2fa-status .badge {
+  flex-shrink: 0;
+}
+
 .settings-user-action-row {
   display: flex;
   align-items: center;
@@ -3042,6 +3055,106 @@ tbody tr:hover {
   color: var(--muted);
   font-size: 11px;
   letter-spacing: 0.06em;
+}
+
+/* 二段階認証 screens of the login page */
+.login-link-button {
+  display: block;
+  margin: 12px auto 0;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.login-link-button:hover {
+  text-decoration: underline;
+}
+
+.login-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.login-remember input {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.login-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.login-steps li + li {
+  margin-top: 6px;
+}
+
+.login-qr {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 8px;
+}
+
+.login-qr img {
+  width: 180px;
+  height: 180px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.login-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.login-key-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.login-key-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.login-recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.login-recovery-codes code {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.login-recovery-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 @media (max-width: 860px) {

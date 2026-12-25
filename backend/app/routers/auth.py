@@ -1,18 +1,27 @@
 import base64
 import binascii
+import math
 import re
+import time
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from .. import two_factor
 from ..auth import get_current_user, hash_password, require_admin, verify_password
+from ..config import settings
 from ..database import get_db
 from ..models import User
 from ..operation_log import log_operation
 from ..models import utcnow
 from ..schemas import (
+    PASSWORD_MIN_LENGTH,
     AvatarUpdate,
+    LoginCode,
+    LoginNewPassword,
     LoginRequest,
+    LoginStep,
     PasswordChange,
     PasswordReset,
     UserCreateAdmin,
@@ -26,18 +35,220 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 ROLE_LABELS = {"admin": "管理者", "manager": "マネージャー", "staff": "スタッフ"}
 
 
-@router.post("/login", response_model=UserRead)
-def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> User:
-    user = db.query(User).filter(User.email == payload.email.strip().lower()).first()
-    if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="メールアドレスまたはパスワードが正しくありません。",
+# ---- login: password, then the authenticator code (二段階認証), see two_factor.py ----
+#
+# POST /login checks the password and answers which step comes next; the session holds that
+# half-done login ("pending_login") until /login/otp (and /login/password when the password is
+# shorter than PASSWORD_MIN_LENGTH) completes it. Only then is session["user_id"] set.
+
+LOCK_AFTER = 5
+LOCK_MINUTES = 15
+PENDING_KEY = "pending_login"
+PENDING_SECONDS = 10 * 60
+
+WRONG_LOGIN = "メールアドレスまたはパスワードが正しくありません。"
+WRONG_CODE = "認証コードが正しくありません。アプリに表示されている6桁の数字を入力してください。"
+EXPIRED = "時間切れです。もう一度ログインしてください。"
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    # SQLite gives naive datetimes back; they are UTC.
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def _locked_minutes(user: User) -> int:
+    until = _aware(user.locked_until)
+    if until is None:
+        return 0
+    left = (until - utcnow()).total_seconds()
+    return math.ceil(left / 60) if left > 0 else 0
+
+
+def _locked_error(minutes: int) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=f"ログインに{LOCK_AFTER}回続けて失敗したため、ロックしています。{minutes}分後にもう一度お試しください。",
+    )
+
+
+def _failure(db: Session, user: User, request: Request, reason: str, error: HTTPException) -> HTTPException:
+    """Counts a wrong password or code; the 5th in a row locks the account for LOCK_MINUTES."""
+    user.failed_logins = (user.failed_logins or 0) + 1
+    log_operation(db, user=user, action="login_failed", detail=reason, request=request)
+    if user.failed_logins >= LOCK_AFTER:
+        user.failed_logins = 0
+        user.locked_until = utcnow() + timedelta(minutes=LOCK_MINUTES)
+        log_operation(
+            db, user=user, action="login_locked",
+            detail=f"{LOCK_AFTER}回続けて失敗したため{LOCK_MINUTES}分間", request=request,
         )
+        request.session.pop(PENDING_KEY, None)
+        error = _locked_error(LOCK_MINUTES)
+    db.commit()
+    return error
+
+
+def _finish(db: Session, user: User, request: Request, via: str) -> LoginStep:
+    request.session.pop(PENDING_KEY, None)
     request.session["user_id"] = user.id
     user.last_login_at = utcnow()
+    user.failed_logins = 0
+    log_operation(db, user=user, action="login", detail=via, request=request)
     db.commit()
-    return user
+    db.refresh(user)
+    return LoginStep(step="done", user=UserRead.model_validate(user))
+
+
+def _after_code(db: Session, user: User, request: Request, pending: dict, via: str, remember: bool) -> LoginStep:
+    """The code is right: logged in, or first a new password when the current one is too short."""
+    if pending.get("short_password"):
+        request.session[PENDING_KEY] = {**pending, "stage": "password", "via": via, "remember": remember}
+        db.commit()
+        return LoginStep(step="password")
+    return _finish(db, user, request, via)
+
+
+def _remember_browser(response: Response, user: User) -> None:
+    response.set_cookie(
+        two_factor.trusted_cookie_name(user),
+        two_factor.trusted_cookie_value(user),
+        max_age=two_factor.TRUSTED_MAX_AGE,
+        httponly=True,
+        secure=settings.frontend_origin.startswith("https://"),
+        samesite="lax",
+        path="/api/auth",
+    )
+
+
+def _pending(request: Request, db: Session, stages: tuple[str, ...]) -> tuple[User, dict]:
+    pending = request.session.get(PENDING_KEY)
+    if (
+        not isinstance(pending, dict)
+        or pending.get("stage") not in stages
+        or time.time() - pending.get("at", 0) > PENDING_SECONDS
+    ):
+        request.session.pop(PENDING_KEY, None)
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail=EXPIRED)
+    user = db.get(User, pending.get("uid"))
+    if not user or not user.is_active:
+        request.session.pop(PENDING_KEY, None)
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail=EXPIRED)
+    minutes = _locked_minutes(user)
+    if minutes:
+        request.session.pop(PENDING_KEY, None)
+        raise _locked_error(minutes)
+    return user, pending
+
+
+@router.post("/login", response_model=LoginStep)
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> LoginStep:
+    request.session.clear()
+    user = db.query(User).filter(User.email == payload.email.strip().lower()).first()
+    if not user:
+        # Without the typed text: it could be a password typed into the ID box.
+        log_operation(db, action="login_failed", detail="登録されていないID", request=request)
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=WRONG_LOGIN)
+    if not user.is_active:
+        log_operation(db, user=user, action="login_failed", detail="無効のアカウント", request=request)
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=WRONG_LOGIN)
+    minutes = _locked_minutes(user)
+    if minutes:
+        raise _locked_error(minutes)
+    if not verify_password(payload.password, user.password_hash):
+        raise _failure(db, user, request, "パスワード誤り",
+                       HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=WRONG_LOGIN))
+
+    user.failed_logins = 0
+    user.locked_until = None
+    pending = {
+        "uid": user.id,
+        "at": int(time.time()),
+        "short_password": len(payload.password) < PASSWORD_MIN_LENGTH,
+    }
+    if user.two_factor_enabled:
+        trusted = request.cookies.get(two_factor.trusted_cookie_name(user))
+        if two_factor.is_trusted_browser(user, trusted):
+            # Keep remembering this browser if the password must change (that ends the cookie).
+            return _after_code(db, user, request, pending, "記憶したブラウザ（コード省略）", remember=True)
+        request.session[PENDING_KEY] = {**pending, "stage": "otp"}
+        db.commit()
+        return LoginStep(step="otp")
+
+    # First login since 二段階認証 was added (or after an admin reset): set up the app. A key shown
+    # before but never confirmed is shown again, so an app that already took it still works.
+    if not user.otp_secret:
+        user.otp_secret = two_factor.new_secret()
+    request.session[PENDING_KEY] = {**pending, "stage": "setup"}
+    db.commit()
+    uri = two_factor.provisioning_uri(user.otp_secret, user.email)
+    return LoginStep(step="setup", otp_secret=user.otp_secret, otp_uri=uri, otp_qr=two_factor.qr_data_uri(uri))
+
+
+@router.post("/login/otp", response_model=LoginStep)
+def login_code(
+    payload: LoginCode,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> LoginStep:
+    user, pending = _pending(request, db, ("otp", "setup"))
+    wrong = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=WRONG_CODE)
+    if pending["stage"] == "setup":
+        if user.two_factor_enabled or not user.otp_secret:
+            request.session.pop(PENDING_KEY, None)
+            raise HTTPException(status_code=status.HTTP_410_GONE, detail=EXPIRED)
+        step = two_factor.matching_step(user.otp_secret, payload.code, None)
+        if step is None:
+            raise _failure(db, user, request, "認証コード誤り（初回設定）", wrong)
+        user.otp_enabled_at = utcnow()
+        user.otp_last_step = step
+        codes, stored = two_factor.new_recovery_codes()
+        user.otp_recovery = stored
+        log_operation(db, user=user, action="enable_2fa", request=request)
+        result = _after_code(db, user, request, pending, "二段階認証（初回設定）", payload.remember)
+        result.recovery_codes = codes
+    else:
+        step = two_factor.matching_step(user.otp_secret, payload.code, user.otp_last_step)
+        if step is not None:
+            user.otp_last_step = step
+            via = "二段階認証"
+        elif two_factor.use_recovery_code(user, payload.code):
+            via = f"復旧コード（残り{two_factor.recovery_codes_left(user)}個）"
+        else:
+            raise _failure(db, user, request, "認証コード誤り", wrong)
+        result = _after_code(db, user, request, pending, via, payload.remember)
+    # With a password still to change, the cookie is set after it (it depends on the password).
+    if result.step == "done" and payload.remember:
+        _remember_browser(response, user)
+    return result
+
+
+@router.post("/login/password", response_model=LoginStep)
+def login_new_password(
+    payload: LoginNewPassword,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> LoginStep:
+    user, pending = _pending(request, db, ("password",))
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="今と同じパスワードは使えません。新しいパスワードを入力してください。",
+        )
+    user.password_hash = hash_password(payload.new_password)
+    log_operation(
+        db, user=user, action="change_password",
+        detail=f"ログイン時（{PASSWORD_MIN_LENGTH}文字未満だったため）", request=request,
+    )
+    result = _finish(db, user, request, f"{pending.get('via', '二段階認証')}・パスワード変更")
+    if pending.get("remember"):
+        _remember_browser(response, user)
+    return result
 
 
 @router.post("/logout")
@@ -69,6 +280,12 @@ def change_password(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="現在のパスワードが正しくありません。",
         )
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="今と同じパスワードは使えません。新しいパスワードを入力してください。",
+        )
+    # Also ends every browser remembered for 二段階認証 (two_factor._trust_version).
     user.password_hash = hash_password(payload.new_password)
     log_operation(db, user=user, action="change_password", request=request)
     db.commit()
@@ -227,10 +444,66 @@ def reset_user_password(
     if not target:
         raise HTTPException(status_code=404, detail="ユーザーが見つかりません。")
     target.password_hash = hash_password(payload.new_password)
+    # A new password also lifts a lock from wrong attempts.
+    target.failed_logins = 0
+    target.locked_until = None
     log_operation(
         db,
         user=admin,
         action="reset_password",
+        target_type="user",
+        target_id=target.id,
+        target_label=target.name,
+        request=request,
+    )
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/reset-2fa")
+def reset_user_two_factor(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict[str, bool]:
+    """For a lost or new phone: the user sets up the authenticator again at the next login."""
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="ユーザーが見つかりません。")
+    target.otp_secret = None
+    target.otp_enabled_at = None
+    target.otp_last_step = None
+    target.otp_recovery = None
+    log_operation(
+        db,
+        user=admin,
+        action="reset_2fa",
+        target_type="user",
+        target_id=target.id,
+        target_label=target.name,
+        request=request,
+    )
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/unlock")
+def unlock_user(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict[str, bool]:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="ユーザーが見つかりません。")
+    target.failed_logins = 0
+    target.locked_until = None
+    log_operation(
+        db,
+        user=admin,
+        action="unlock_user",
         target_type="user",
         target_id=target.id,
         target_label=target.name,

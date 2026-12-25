@@ -9,6 +9,18 @@ export type User = {
   last_login_at?: string | null;
   last_active_at?: string | null;
   created_at?: string;
+  two_factor_enabled?: boolean;
+  locked_until?: string | null;
+};
+
+/** What the login screen shows next (backend schemas.LoginStep). */
+export type LoginStep = {
+  step: "done" | "otp" | "setup" | "password";
+  user?: User | null;
+  otp_secret?: string | null;
+  otp_uri?: string | null;
+  otp_qr?: string | null;
+  recovery_codes?: string[] | null;
 };
 
 export type OperationLog = {

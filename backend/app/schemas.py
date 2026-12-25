@@ -1,13 +1,28 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .closing_day import normalize_closing_day
 
 
+# Passwords: at least 10 characters (a shorter one must be changed at the next login).
+PASSWORD_MIN_LENGTH = 10
+
+
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+
+class LoginCode(BaseModel):
+    # A 6-digit code from the authenticator app, or a 復旧コード (xxxxx-xxxxx).
+    code: str = Field(min_length=1, max_length=40)
+    remember: bool = False
+
+
+class LoginNewPassword(BaseModel):
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=200)
 
 
 class UserRead(BaseModel):
@@ -21,8 +36,35 @@ class UserRead(BaseModel):
     last_login_at: datetime | None = None
     last_active_at: datetime | None = None
     created_at: datetime | None = None
+    two_factor_enabled: bool = False
+    locked_until: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("locked_until")
+    @classmethod
+    def _locked_until_utc(cls, value: datetime | None) -> datetime | None:
+        # Stored in UTC. SQLite hands it back without a timezone, and the browser would read that
+        # as local time (9 hours off in Japan), so the lock would look already over.
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+
+class LoginStep(BaseModel):
+    """What the login screen shows next.
+
+    done: logged in. otp: ask for the authenticator code. setup: first time, show the QR code (or
+    the key) and ask for a code. password: the password is too short, set a new one.
+    recovery_codes: shown once, right after setup.
+    """
+
+    step: Literal["done", "otp", "setup", "password"]
+    user: UserRead | None = None
+    otp_secret: str | None = None
+    otp_uri: str | None = None
+    otp_qr: str | None = None
+    recovery_codes: list[str] | None = None
 
 
 class AvatarUpdate(BaseModel):
@@ -33,7 +75,7 @@ class AvatarUpdate(BaseModel):
 class UserCreateAdmin(BaseModel):
     email: str = Field(min_length=1, max_length=255)
     name: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH)
     role: str = Field(default="staff", pattern=r"^(admin|manager|staff)$")
     position: str | None = Field(default=None, max_length=200)
 
@@ -47,11 +89,11 @@ class UserUpdateAdmin(BaseModel):
 
 class PasswordChange(BaseModel):
     current_password: str
-    new_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH)
 
 
 class PasswordReset(BaseModel):
-    new_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH)
 
 
 class OperationLogRead(BaseModel):

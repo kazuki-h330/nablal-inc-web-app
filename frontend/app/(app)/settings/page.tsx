@@ -97,7 +97,7 @@ function SettingsContent() {
       </div>
 
       {tab === "profile" && <ProfileSection user={user} onChange={setUser} />}
-      {tab === "password" && <PasswordSection />}
+      {tab === "password" && <PasswordSection user={user} />}
       {tab === "users" && user?.role === "admin" && <UsersSection />}
       {tab === "login-history" && <LoginHistorySection />}
     </>
@@ -189,7 +189,16 @@ function ProfileSection({ user, onChange }: { user: User | null; onChange: (user
   );
 }
 
-function PasswordSection() {
+// Passwords: at least 10 characters (backend schemas.PASSWORD_MIN_LENGTH).
+const PASSWORD_MIN_LENGTH = 10;
+
+function lockedMinutes(user: User): number {
+  if (!user.locked_until) return 0;
+  const left = new Date(user.locked_until).getTime() - Date.now();
+  return left > 0 ? Math.ceil(left / 60000) : 0;
+}
+
+function PasswordSection({ user }: { user: User | null }) {
   const [current, setCurrent] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -205,8 +214,8 @@ function PasswordSection() {
       setErr("新しいパスワードが一致しません。");
       return;
     }
-    if (newPw.length < 6) {
-      setErr("パスワードは6文字以上で入力してください。");
+    if (newPw.length < PASSWORD_MIN_LENGTH) {
+      setErr(`パスワードは${PASSWORD_MIN_LENGTH}文字以上で入力してください。`);
       return;
     }
     setSaving(true);
@@ -243,13 +252,13 @@ function PasswordSection() {
             />
           </div>
           <div className="field" style={{ marginBottom: 14 }}>
-            <label>新しいパスワード</label>
+            <label>新しいパスワード（{PASSWORD_MIN_LENGTH}文字以上）</label>
             <input
               type="password"
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
               required
-              minLength={6}
+              minLength={PASSWORD_MIN_LENGTH}
             />
           </div>
           <div className="field" style={{ marginBottom: 20 }}>
@@ -259,13 +268,26 @@ function PasswordSection() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               required
-              minLength={6}
+              minLength={PASSWORD_MIN_LENGTH}
             />
           </div>
           <button className="btn btn-primary" type="submit" disabled={saving}>
             {saving ? "変更中..." : "パスワードを変更"}
           </button>
         </form>
+
+        <h2 style={{ margin: "28px 0 10px", fontSize: 18, fontWeight: 600 }}>二段階認証</h2>
+        <p className="settings-2fa-status">
+          {user?.two_factor_enabled ? (
+            <span className="badge badge-done">設定済み</span>
+          ) : (
+            <span className="badge badge-cancel">未設定</span>
+          )}
+          <span className="muted small">
+            ログインのたびに、認証アプリの6桁のコードを入力します。スマートフォンを変えたとき・なくしたときは、
+            管理者に「二段階認証のリセット」を依頼してください（次のログインで設定し直します）。
+          </span>
+        </p>
       </div>
     </div>
   );
@@ -423,14 +445,39 @@ function UserCard({ user, onUpdated }: { user: User; onUpdated: () => void }) {
     } finally { setSaving(false); }
   }
 
+  async function resetTwoFactor() {
+    if (!window.confirm(`${user.name}さんの二段階認証をリセットしますか？\n次のログインで、認証アプリを設定し直します。`)) return;
+    try {
+      await apiJson(`/auth/users/${user.id}/reset-2fa`, "POST");
+      onUpdated();
+    } catch (e: unknown) {
+      alert((e as Error).message);
+    }
+  }
+
+  async function unlock() {
+    try {
+      await apiJson(`/auth/users/${user.id}/unlock`, "POST");
+      onUpdated();
+    } catch (e: unknown) {
+      alert((e as Error).message);
+    }
+  }
+
+  const locked = lockedMinutes(user);
+
   async function toggleActive() {
     await apiJson(`/auth/users/${user.id}`, "PUT", { is_active: !user.is_active });
     onUpdated();
   }
 
   async function resetPassword() {
-    const pw = prompt("新しいパスワードを入力してください（6文字以上）:");
-    if (!pw || pw.length < 6) return;
+    const pw = prompt(`新しいパスワードを入力してください（${PASSWORD_MIN_LENGTH}文字以上）:`);
+    if (!pw) return;
+    if (pw.length < PASSWORD_MIN_LENGTH) {
+      alert(`パスワードは${PASSWORD_MIN_LENGTH}文字以上で入力してください。`);
+      return;
+    }
     try {
       await apiJson(`/auth/users/${user.id}/reset-password`, "POST", { new_password: pw });
       setResetMsg("リセット完了");
@@ -464,8 +511,11 @@ function UserCard({ user, onUpdated }: { user: User; onUpdated: () => void }) {
             </span>
           </div>
         </div>
+        {locked > 0 && (
+          <span className="badge badge-cancel" style={{ marginLeft: "auto", flexShrink: 0 }}>ロック中</span>
+        )}
         {user.is_active === false && (
-          <span className="badge badge-cancel" style={{ marginLeft: "auto", flexShrink: 0 }}>無効</span>
+          <span className="badge badge-cancel" style={{ marginLeft: locked > 0 ? 0 : "auto", flexShrink: 0 }}>無効</span>
         )}
         <svg
           className={`settings-user-expand${expanded ? " open" : ""}`}
@@ -520,6 +570,30 @@ function UserCard({ user, onUpdated }: { user: User; onUpdated: () => void }) {
               {resetMsg || "リセット"}
             </button>
           </div>
+          <div className="settings-user-action-row">
+            <span className="settings-user-action-label">二段階認証</span>
+            <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <span className={`badge ${user.two_factor_enabled ? "badge-done" : "badge-cancel"}`}>
+                {user.two_factor_enabled ? "設定済み" : "未設定（次のログインで設定）"}
+              </span>
+              {user.two_factor_enabled && (
+                <button className="btn btn-secondary btn-sm" onClick={resetTwoFactor}>
+                  リセット
+                </button>
+              )}
+            </span>
+          </div>
+          {locked > 0 && (
+            <div className="settings-user-action-row">
+              <span className="settings-user-action-label">ログイン</span>
+              <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span className="small muted">失敗が続いたためロック中（あと{locked}分）</span>
+                <button className="btn btn-secondary btn-sm" onClick={unlock}>
+                  ロック解除
+                </button>
+              </span>
+            </div>
+          )}
           <div className="settings-user-action-row">
             <span className="settings-user-action-label">アカウント</span>
             <button className={`btn btn-sm ${user.is_active !== false ? "btn-danger" : "btn-primary"}`} onClick={toggleActive}>
@@ -581,8 +655,9 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="field">
-              <label>パスワード</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+              <label>パスワード（{PASSWORD_MIN_LENGTH}文字以上）</label>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={PASSWORD_MIN_LENGTH} />
+              <span className="hint">初めてのログインで、認証アプリ（二段階認証）を設定します。</span>
             </div>
             <div className="field">
               <label>権限</label>

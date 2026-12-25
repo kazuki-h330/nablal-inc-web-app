@@ -37,7 +37,8 @@ const ACTION_CATEGORIES: { label: string; actions: string[] }[] = [
   { label: "請求書", actions: ["create_invoice", "update_invoice", "delete_invoice"] },
   { label: "売上", actions: ["create_sales", "update_sales", "delete_sales"] },
   { label: "AI見積", actions: ["ai_analyze", "ai_estimate"] },
-  { label: "ユーザー管理", actions: ["create_user", "update_user", "reset_password", "change_password", "update_avatar"] },
+  { label: "ログイン", actions: ["login", "login_failed", "login_locked", "enable_2fa"] },
+  { label: "ユーザー管理", actions: ["create_user", "update_user", "reset_password", "change_password", "update_avatar", "reset_2fa", "unlock_user"] },
   { label: "その他", actions: ["data_import"] },
 ];
 
