@@ -81,6 +81,16 @@ export type Item = {
   material_form: string | null;
   remarks: string | null;
   created_at: string;
+  /** One row per 工程 spelling (…_L1|…_L2) with its own 単価; empty for a single spelling. */
+  steps?: ItemStep[];
+};
+
+/** Where a step's 単価 comes from: set in 品名マスタ, the latest 納品台帳 row, or 標準単価. */
+export type ItemStep = {
+  name: string;
+  unit_price: number;
+  source: "set" | "sales" | "item";
+  sales_date: string | null;
 };
 
 export type OrderLine = {

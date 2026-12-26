@@ -406,9 +406,13 @@ export default function QuickSalesModal({
                   return;
                 }
                 setNewItemMode(false);
+                // The new 品名's price (L2 has its own), unless a price was typed in by hand.
+                const previousPrice = itemOptions.find((option) => option.name === itemName)?.unitPrice;
                 setItemName(value);
                 const matched = itemOptions.find((option) => option.name === value);
-                if (matched && unitPrice === 0) setUnitPrice(matched.item.unit_price);
+                if (matched && (unitPrice === 0 || unitPrice === previousPrice)) {
+                  setUnitPrice(matched.unitPrice);
+                }
                 if (["測定", "計測", "スキャン"].some((word) => value.includes(word))) {
                   setProcessType("計測");
                 }

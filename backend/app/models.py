@@ -105,12 +105,19 @@ class Item(Base):
     tooth_hardening: Mapped[str | None] = mapped_column(String(100), nullable=True)
     material_form: Mapped[str | None] = mapped_column(String(100), nullable=True)
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 単価 per 工程 spelling (display_name "…_L1|…_L2"), JSON {spelling: price}; see item_steps.py.
+    step_prices: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     customer: Mapped[Customer | None] = relationship()
 
     @property
     def customer_name(self) -> str:
         return self.customer.name if self.customer else ""
+
+    @property
+    def steps(self) -> list[dict]:
+        # Filled by item_steps.attach_steps; empty for an entry with a single spelling.
+        return self.__dict__.get("_steps", [])
 
 
 class Order(Base):

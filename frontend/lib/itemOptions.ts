@@ -1,7 +1,13 @@
 import { compareItemNames } from "./format";
 import type { Item } from "./types";
 
-export type ItemOption = { name: string; item: Item };
+/** unitPrice: the 単価 of this very spelling (an L2 step can cost less than its L1). */
+export type ItemOption = { name: string; item: Item; unitPrice: number };
+
+/** The 単価 of one spelling of an item: its 工程 price if it has one, else 標準単価. */
+export function spellingPrice(item: Item, name: string): number {
+  return item.steps?.find((step) => step.name === name)?.unit_price ?? item.unit_price;
+}
 
 /**
  * The 品名 a form offers for one customer: each item's 納品台帳 spellings (display_name, split
@@ -23,7 +29,7 @@ export function customerItemOptions(items: Item[], customerId: number): ItemOpti
     for (const name of names) {
       if (seen.has(name)) continue;
       seen.add(name);
-      options.push({ name, item });
+      options.push({ name, item, unitPrice: spellingPrice(item, name) });
     }
   }
   options.sort((a, b) => compareItemNames(a.name, b.name));

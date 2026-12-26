@@ -52,6 +52,7 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("tooth_hardening", "VARCHAR(100)"),
         ("material_form", "VARCHAR(100)"),
         ("remarks", "TEXT"),
+        ("step_prices", "TEXT"),
     ],
     "orders": [
         ("project_name", "VARCHAR(500)"),

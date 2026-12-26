@@ -1,13 +1,13 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import Modal from "@/components/Modal";
 import CustomerItemTable from "@/components/CustomerItemTable";
 import Pagination from "@/components/Pagination";
 import { apiFetch, apiJson } from "@/lib/api";
-import { compareItemNames, yen } from "@/lib/format";
-import type { Customer, Item } from "@/lib/types";
+import { compareItemNames, formatDate, yen } from "@/lib/format";
+import type { Customer, Item, ItemStep } from "@/lib/types";
 
 type ItemForm = {
   code: string;
@@ -26,6 +26,8 @@ type ItemForm = {
   tooth_hardening: string;
   material_form: string;
   remarks: string;
+  /** 単価 per 工程 spelling (…_L1 / …_L2), for an entry that has several. */
+  step_prices: Record<string, number>;
 };
 
 const EMPTY_FORM: ItemForm = {
@@ -45,9 +47,23 @@ const EMPTY_FORM: ItemForm = {
   tooth_hardening: "",
   material_form: "",
   remarks: "",
+  step_prices: {},
 };
 
 const PAGE_SIZE = 30;
+
+/** Where a 工程's 単価 comes from, when it was not set here. */
+function stepSourceNote(step: ItemStep): string {
+  if (step.source === "sales") return `納品台帳 ${formatDate(step.sales_date)}`;
+  if (step.source === "item") return "標準単価";
+  return "";
+}
+
+/** The price an entry sorts by: its highest 工程 price when it has steps. */
+function sortPrice(item: Item): number {
+  const steps = item.steps ?? [];
+  return steps.length > 0 ? Math.max(...steps.map((step) => step.unit_price)) : item.unit_price;
+}
 
 export default function ItemsPage() {
   const [items, setItems] = useState<Item[]>([]);
@@ -115,9 +131,14 @@ export default function ItemsPage() {
       tooth_hardening: item.tooth_hardening ?? "",
       material_form: item.material_form ?? "",
       remarks: item.remarks ?? "",
+      step_prices: Object.fromEntries((item.steps ?? []).map((step) => [step.name, step.unit_price])),
     });
     setFormError("");
     setModalOpen(true);
+  }
+
+  function setStepPrice(name: string, value: number) {
+    setForm((prev) => ({ ...prev, step_prices: { ...prev.step_prices, [name]: value } }));
   }
 
   function setField<K extends keyof ItemForm>(key: K, value: ItemForm[K]) {
@@ -129,8 +150,11 @@ export default function ItemsPage() {
     setSaving(true);
     setFormError("");
     try {
+      const { step_prices, ...fields } = form;
       const payload = {
-        ...form,
+        ...fields,
+        // Saving the form fixes each 工程's 単価 as shown (until then it follows the 納品台帳).
+        ...(editing?.steps?.length ? { step_prices } : {}),
         outer_diameter: form.outer_diameter === "" ? null : Number(form.outer_diameter),
         inner_diameter: form.inner_diameter === "" ? null : Number(form.inner_diameter),
         overall_length: form.overall_length === "" ? null : Number(form.overall_length),
@@ -184,7 +208,7 @@ export default function ItemsPage() {
             return compareItemNames(a.name, b.name) || a.code.localeCompare(b.code);
           }
           if (sortOrder === "price_asc") {
-            return a.unit_price - b.unit_price || a.code.localeCompare(b.code);
+            return sortPrice(a) - sortPrice(b) || a.code.localeCompare(b.code);
           }
           if (sortOrder === "newest") {
             return b.created_at.localeCompare(a.created_at) || b.id - a.id;
@@ -192,7 +216,7 @@ export default function ItemsPage() {
           if (sortOrder === "oldest") {
             return a.created_at.localeCompare(b.created_at) || a.id - b.id;
           }
-          return b.unit_price - a.unit_price || a.code.localeCompare(b.code);
+          return sortPrice(b) - sortPrice(a) || a.code.localeCompare(b.code);
         });
   const pagedItems = sortedItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
@@ -254,7 +278,7 @@ export default function ItemsPage() {
           >
             <input
               type="search"
-              placeholder="品名・品名コードで検索"
+              placeholder="品名・品名コード（L1・L2も可）で検索"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -373,9 +397,11 @@ export default function ItemsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pagedItems.map((item, index) => (
+                  {pagedItems.map((item, index) => {
+                    const steps = item.steps ?? [];
+                    return (
+                    <Fragment key={item.id}>
                     <tr
-                      key={item.id}
                       className="clickable-row"
                       onClick={() => openEdit(item)}
                     >
@@ -386,7 +412,9 @@ export default function ItemsPage() {
                       <td>{item.customer_name || "共通"}</td>
                       <td className="cell-wrap">
                         <div style={{ fontWeight: 600 }}>{item.name}</div>
-                        {(item.display_name || "").trim() ? (
+                        {steps.length > 0 ? (
+                          <div className="small muted">工程別の単価（下の行）</div>
+                        ) : (item.display_name || "").trim() ? (
                           <div className="small muted">
                             {(item.display_name || "").split("|").join(" / ")}
                           </div>
@@ -399,7 +427,9 @@ export default function ItemsPage() {
                         {item.remarks || "—"}
                       </td>
                       <td className="num">{(item.order_count ?? 0).toLocaleString("ja-JP")}</td>
-                      <td className="num">{yen(item.unit_price)}</td>
+                      <td className="num">
+                        {steps.length > 0 ? <span className="muted">工程別</span> : yen(item.unit_price)}
+                      </td>
                       <td>
                         <span className={`badge ${item.is_active ? "badge-done" : "badge-cancel"}`}>
                           {item.is_active ? "有効" : "無効"}
@@ -430,7 +460,41 @@ export default function ItemsPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    {/* One row per 工程 spelling, with its own 単価. Every cell is kept (no
+                        colSpan) so the narrow-screen rules hide the same columns as above. */}
+                    {steps.map((step) => (
+                      <tr
+                        key={step.name}
+                        className="clickable-row item-step-row"
+                        onClick={() => openEdit(item)}
+                      >
+                        <td />
+                        <td />
+                        <td />
+                        <td className="cell-wrap" title={step.name}>
+                          <span className="item-step-mark" aria-hidden="true">└</span>
+                          {step.name}
+                        </td>
+                        <td />
+                        <td />
+                        <td />
+                        <td />
+                        <td />
+                        <td className="num">
+                          {yen(step.unit_price)}
+                          {step.source !== "set" ? (
+                            <div className="item-step-note muted" title="品名マスタで単価を保存するまでの値です">
+                              {stepSourceNote(step)}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td />
+                        <td />
+                      </tr>
+                    ))}
+                    </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -543,8 +607,43 @@ export default function ItemsPage() {
                 value={form.unit_price}
                 onChange={(event) => setField("unit_price", Number(event.target.value))}
               />
-              <span className="hint">見積・受注の明細で初期値として使います。</span>
+              <span className="hint">
+                {editing?.steps?.length
+                  ? "工程ごとの単価がわからない時に使います。"
+                  : "見積・受注の明細で初期値として使います。"}
+              </span>
             </div>
+
+            {editing?.steps?.length ? (
+              <div className="field full">
+                <span className="field-label">工程ごとの単価（円）</span>
+                <div className="item-step-prices">
+                  {editing.steps.map((step, index) => (
+                    <div className="item-step-price" key={step.name}>
+                      <label htmlFor={`item-step-${index}`}>{step.name}</label>
+                      <input
+                        id={`item-step-${index}`}
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={form.step_prices[step.name] ?? 0}
+                        onChange={(event) => setStepPrice(step.name, Number(event.target.value))}
+                      />
+                      {step.source !== "set" ? (
+                        <span className="hint">
+                          {step.source === "sales"
+                            ? `納品台帳の直近の単価（${formatDate(step.sales_date)}）`
+                            : "標準単価と同じ（納品台帳に実績なし）"}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+                <span className="hint">
+                  受注台帳・納品台帳でこの工程の品名を選ぶと、この単価が入ります。
+                </span>
+              </div>
+            ) : null}
 
             <div className="field">
               <label htmlFor="item-outer">外径（mm）</label>

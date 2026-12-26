@@ -357,7 +357,7 @@ export default function OrdersPage() {
       const previous = prev.project_name;
       const previousPrice = customerItemOptions(items, prev.customer_id).find(
         (option) => option.name === previous,
-      )?.item.unit_price;
+      )?.unitPrice;
       return {
         ...prev,
         customer_id: customerId,
@@ -381,8 +381,8 @@ export default function OrdersPage() {
       if (!prev) return prev;
       const previous = prev.project_name;
       const options = customerItemOptions(items, prev.customer_id);
-      const previousPrice = options.find((option) => option.name === previous)?.item.unit_price;
-      const price = options.find((option) => option.name === value)?.item.unit_price;
+      const previousPrice = options.find((option) => option.name === previous)?.unitPrice;
+      const price = options.find((option) => option.name === value)?.unitPrice;
       return {
         ...prev,
         project_name: value,
@@ -391,7 +391,8 @@ export default function OrdersPage() {
             ? {
                 ...line,
                 description: value,
-                // The 品名's master price, unless a price was typed in by hand.
+                // The 品名's master price (its 工程's own price for an L1/L2 spelling),
+                // unless a price was typed in by hand.
                 unit_price:
                   price !== undefined && (!line.unit_price || line.unit_price === previousPrice)
                     ? price

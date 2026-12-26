@@ -189,6 +189,8 @@ class ItemBase(BaseModel):
 
 class ItemCreate(ItemBase):
     code: str | None = Field(default=None, max_length=50)
+    # 単価 per 工程 spelling, for an entry whose display_name holds several (…_L1|…_L2).
+    step_prices: dict[str, int] | None = None
 
 
 class ItemUpdate(BaseModel):
@@ -215,12 +217,23 @@ class ItemUpdate(BaseModel):
     tooth_hardening: str | None = None
     material_form: str | None = None
     remarks: str | None = None
+    step_prices: dict[str, int] | None = None
+
+
+class ItemStepRead(BaseModel):
+    """One 工程 spelling of an entry and its 単価 (set here / latest 納品台帳 / 標準単価)."""
+
+    name: str
+    unit_price: int
+    source: Literal["set", "sales", "item"]
+    sales_date: date | None = None
 
 
 class ItemRead(ItemBase):
     id: int
     customer_name: str
     created_at: datetime
+    steps: list[ItemStepRead] = []
 
     model_config = ConfigDict(from_attributes=True)
 
