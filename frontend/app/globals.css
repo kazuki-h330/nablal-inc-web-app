@@ -3938,6 +3938,38 @@ tbody tr:hover {
   background: #f5f5f5;
 }
 
+/* 受注 edit screen: the order's number, state and 残数量, with the 納品 buttons. */
+.order-edit-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.order-edit-summary-facts,
+.order-edit-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.order-edit-summary-actions {
+  gap: 8px;
+}
+
+/* 顧客, 品名 (full width), 状態 in the page: "dense" puts 状態 back beside 顧客. */
+.order-form-grid {
+  grid-auto-flow: row dense;
+}
+
 .delivery-lines-row > td {
   padding: 10px 14px;
   background: var(--surface-2);

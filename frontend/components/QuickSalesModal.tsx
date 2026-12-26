@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
 import { closingDayLabel, salesMonthFor, salesMonthLabel } from "@/lib/closingDay";
-import { customerDisplayName, today, compareItemNames, shortCustomerName } from "@/lib/format";
+import { customerDisplayName, today, shortCustomerName } from "@/lib/format";
+import { customerItemOptions } from "@/lib/itemOptions";
 import type { Customer, Item, SalesRecord } from "@/lib/types";
 
 function currentMonth(): string {
@@ -104,29 +105,7 @@ export default function QuickSalesModal({
     if (month) setSalesMonth(month);
   }
 
-  const customerItems = useMemo(
-    () => items.filter((item) => item.customer_id === customerId),
-    [items, customerId],
-  );
-
-  const itemOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const options: { name: string; item: Item }[] = [];
-    for (const item of customerItems) {
-      const variants = (item.display_name || "")
-        .split("|")
-        .map((part) => part.trim())
-        .filter(Boolean);
-      const names = variants.length > 0 ? variants : [item.name];
-      for (const name of names) {
-        if (seen.has(name)) continue;
-        seen.add(name);
-        options.push({ name, item });
-      }
-    }
-    options.sort((a, b) => compareItemNames(a.name, b.name));
-    return options;
-  }, [customerItems]);
+  const itemOptions = useMemo(() => customerItemOptions(items, customerId), [items, customerId]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

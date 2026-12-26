@@ -1,15 +1,17 @@
 ﻿"use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
-import OrderDetailModal from "@/components/OrderDetailModal";
 import Pagination from "@/components/Pagination";
 import { OrderStatusBadge } from "@/components/StatusBadge";
 import { apiFetch, apiJson } from "@/lib/api";
 import { formatDate, today, yen } from "@/lib/format";
+import { customerItemOptions } from "@/lib/itemOptions";
 import type { Customer, Item, Order } from "@/lib/types";
+
+const NEW_ITEM = "__new__";
 
 type OrderLineForm = {
   item_id: number | null;
@@ -93,10 +95,10 @@ function recalcPlan(form: OrderForm): OrderForm {
   };
 }
 
-function emptyForm(customers: Customer[]): OrderForm {
-  const customerId = customers[0]?.id ?? 0;
+function emptyForm(): OrderForm {
+  // No customer picked yet: 顧客 comes first, and it decides which 品名 are offered.
   return {
-    customer_id: customerId,
+    customer_id: 0,
     project_name: "",
     order_date: today(),
     due_date: "",
@@ -138,7 +140,13 @@ export default function OrdersPage() {
   const [saving, setSaving] = useState(false);
   const [linesLocked, setLinesLocked] = useState(false);
   const [showLines, setShowLines] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  // 「＋新しい品名を登録」: a first-time 品名, typed in and added to 品名マスタ on save.
+  const [newItemMode, setNewItemMode] = useState(false);
+
+  const itemOptions = useMemo(
+    () => customerItemOptions(items, form?.customer_id ?? 0),
+    [items, form?.customer_id],
+  );
 
   async function loadAll(search = query, status = statusFilter) {
     setLoading(true);
@@ -180,10 +188,11 @@ export default function OrdersPage() {
       return;
     }
     setEditing(null);
-    setForm(emptyForm(customers));
+    setForm(emptyForm());
     setFormError("");
     setLinesLocked(false);
     setShowLines(false);
+    setNewItemMode(false);
     setModalOpen(true);
   }
 
@@ -215,6 +224,7 @@ export default function OrdersPage() {
     });
     setFormError("");
     setShowLines(order.lines.length > 1);
+    setNewItemMode(false);
     setModalOpen(true);
   }
 
@@ -233,14 +243,39 @@ export default function OrdersPage() {
   }
 
   function changeCustomer(customerId: number) {
-    setForm((prev) => (prev ? { ...prev, customer_id: customerId } : prev));
+    // Another customer has other 品名: clear the one picked (and the price it brought), as the
+    // 納品台帳 form does.
+    setForm((prev) => {
+      if (!prev || prev.customer_id === customerId) return prev;
+      const previous = prev.project_name;
+      const previousPrice = customerItemOptions(items, prev.customer_id).find(
+        (option) => option.name === previous,
+      )?.item.unit_price;
+      return {
+        ...prev,
+        customer_id: customerId,
+        project_name: "",
+        lines: prev.lines.map((line) =>
+          previous && line.description === previous
+            ? {
+                ...line,
+                description: "",
+                unit_price: line.unit_price === previousPrice ? 0 : line.unit_price,
+              }
+            : line,
+        ),
+      };
+    });
+    setNewItemMode(false);
   }
 
   function changeProjectName(value: string) {
     setForm((prev) => {
       if (!prev) return prev;
       const previous = prev.project_name;
-      const matchedItem = items.find((item) => item.name === value);
+      const options = customerItemOptions(items, prev.customer_id);
+      const previousPrice = options.find((option) => option.name === previous)?.item.unit_price;
+      const price = options.find((option) => option.name === value)?.item.unit_price;
       return {
         ...prev,
         project_name: value,
@@ -249,12 +284,26 @@ export default function OrdersPage() {
             ? {
                 ...line,
                 description: value,
-                unit_price: line.unit_price || matchedItem?.unit_price || 0,
+                // The 品名's master price, unless a price was typed in by hand.
+                unit_price:
+                  price !== undefined && (!line.unit_price || line.unit_price === previousPrice)
+                    ? price
+                    : line.unit_price,
               }
             : line,
         ),
       };
     });
+  }
+
+  function pickItem(value: string) {
+    if (value === NEW_ITEM) {
+      setNewItemMode(true);
+      changeProjectName("");
+      return;
+    }
+    setNewItemMode(false);
+    changeProjectName(value);
   }
 
   function setTopQuantity(value: number) {
@@ -345,16 +394,49 @@ export default function OrdersPage() {
       setFormError("顧客を選択してください。");
       return;
     }
+    const addingItem = newItemMode && !linesLocked;
+    const typedName = form.project_name.trim();
+    if (addingItem && !typedName) {
+      setFormError("新しい品名を入力してください。");
+      return;
+    }
     if (!linesLocked && form.lines.some((line) => !line.description.trim() || line.quantity < 1)) {
-      setFormError("品名（案件名）と数量を確認してください。");
+      setFormError("品名と数量を確認してください。");
       return;
     }
 
     setSaving(true);
     setFormError("");
+    let projectName = form.project_name;
+    let lines = form.lines;
+    if (addingItem) {
+      // A first-time 品名 goes into 品名マスタ, so the 納品台帳 form offers the same spelling.
+      // One already in the list is used as it is, not added twice.
+      if (!itemOptions.some((option) => option.name === typedName)) {
+        try {
+          const created = await apiJson<Item>("/items", "POST", {
+            customer_id: Number(form.customer_id),
+            name: typedName,
+            unit_price: formUnitPrice,
+          });
+          setItems((prev) => [...prev, created]);
+        } catch (err) {
+          setFormError(err instanceof Error ? err.message : "品名の登録に失敗しました。");
+          setSaving(false);
+          return;
+        }
+      }
+      projectName = typedName;
+      lines = form.lines.map((line) =>
+        line.description === form.project_name ? { ...line, description: typedName } : line,
+      );
+      // Now in the list: if saving the order fails below, a retry does not add it again.
+      setNewItemMode(false);
+      setForm((prev) => (prev ? { ...prev, project_name: projectName, lines } : prev));
+    }
     const payload = {
       customer_id: Number(form.customer_id),
-      project_name: form.project_name || null,
+      project_name: projectName || null,
       order_date: form.order_date,
       due_date: form.due_date || null,
       start_month: form.start_month || null,
@@ -367,9 +449,9 @@ export default function OrdersPage() {
       ...(linesLocked
         ? {}
         : {
-            lines: form.lines.map((line) => ({
+            lines: lines.map((line) => ({
               item_id: line.item_id,
-              description: line.description || form.project_name || null,
+              description: line.description || projectName || null,
               quantity: Number(line.quantity),
               unit_price: Number(line.unit_price),
               delivered_quantity: Number(line.delivered_quantity),
@@ -460,7 +542,7 @@ export default function OrdersPage() {
           <h1 className="page-title">受注台帳</h1>
           <p className="page-subtitle">
             大型案件の受注・納期を管理します。小口案件は納品台帳で確認できます。
-            行をクリックすると詳細を表示します。
+            行をクリックすると編集画面を開きます。
             「採番提案」は、Excelに管理番号がなかった受注に仮の番号を付けたものです。
           </p>
         </div>
@@ -622,7 +704,7 @@ export default function OrdersPage() {
                     <tr
                       key={order.id}
                       className="clickable-row"
-                      onClick={() => setSelectedOrder(order)}
+                      onClick={() => openEdit(order)}
                     >
                       <td className="mono">
                         {(safePage - 1) * PAGE_SIZE + index + 1}
@@ -664,16 +746,6 @@ export default function OrdersPage() {
                               納品
                             </button>
                           ) : null}
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openEdit(order);
-                            }}
-                          >
-                            編集
-                          </button>
                           <button
                             className="btn btn-danger btn-sm"
                             type="button"
@@ -719,52 +791,59 @@ export default function OrdersPage() {
         {form ? (
           <form id="order-form" onSubmit={save}>
             {formError ? <div className="alert alert-error">{formError}</div> : null}
-            {linesLocked ? (
-              <div className="alert alert-info">
-                <div>納品記録があるため、品名・数量・単価は変更できません。</div>
-                {editing &&
-                editing.remaining_quantity > 0 &&
-                editing.status !== "completed" ? (
-                  <>
-                    <div style={{ marginTop: 4 }}>納品はこちらから記録できます。</div>
+            {editing ? (
+              // What the 詳細 window showed, now that a click opens this screen.
+              <div className="order-edit-summary">
+                <div className="order-edit-summary-facts">
+                  <span className="mono">{editing.order_no}</span>
+                  <OrderStatusBadge status={editing.status} />
+                  <span>
+                    残数量 <strong>{editing.remaining_quantity.toLocaleString("ja-JP")}</strong>
+                  </span>
+                </div>
+                <div className="order-edit-summary-actions">
+                  {editing.remaining_quantity > 0 && editing.status !== "completed" ? (
                     <button
                       className="btn btn-primary btn-sm"
                       type="button"
-                      style={{ marginTop: 10 }}
                       onClick={() => router.push(`/deliveries?order_id=${editing.id}`)}
                     >
                       納品を記録する
                     </button>
-                  </>
-                ) : (
+                  ) : null}
+                  {editing.project_name ? (
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      type="button"
+                      onClick={() =>
+                        router.push(`/sales?q=${encodeURIComponent(editing.project_name ?? "")}`)
+                      }
+                    >
+                      納品台帳で見る
+                    </button>
+                  ) : null}
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    type="button"
+                    onClick={() => router.push("/deliveries")}
+                  >
+                    納品履歴・取消
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {linesLocked ? (
+              <div className="alert alert-info">
+                <div>納品記録があるため、顧客・品名・数量・単価は変更できません。</div>
+                {editing && (editing.remaining_quantity <= 0 || editing.status === "completed") ? (
                   <div style={{ marginTop: 4 }}>この受注はすべて納品済です。</div>
-                )}
+                ) : null}
               </div>
             ) : null}
 
-            <div className="form-grid">
-              <div className="field full">
-                <label htmlFor="order-project">案件名</label>
-                <input
-                  id="order-project"
-                  type="text"
-                  list="order-project-options"
-                  value={form.project_name}
-                  onChange={(event) => changeProjectName(event.target.value)}
-                  placeholder="例：近鉄_H2N2978_L1"
-                />
-                <datalist id="order-project-options">
-                  {items
-                    .filter((item) => (item.order_count ?? 0) >= 2)
-                    .map((item) => (
-                      <option key={item.id} value={item.name} label={`${yen(item.unit_price)}`} />
-                    ))}
-                </datalist>
-                <span className="hint">
-                  リピート品は「品名マスタ」から選択、初品は直接入力してください。
-                </span>
-              </div>
-
+            {/* 顧客 → 品名 → 状態 in reading order (on a phone, one column); on wider screens
+                "dense" lets 状態 fill the space beside 顧客. */}
+            <div className="form-grid order-form-grid">
               <div className="field">
                 <label htmlFor="order-customer">顧客 *</label>
                 <select
@@ -788,6 +867,48 @@ export default function OrdersPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="field full">
+                <label htmlFor="order-item">品名 *</label>
+                <select
+                  id="order-item"
+                  value={newItemMode ? NEW_ITEM : form.project_name}
+                  onChange={(event) => pickItem(event.target.value)}
+                  disabled={linesLocked || !form.customer_id}
+                >
+                  <option value="">品名を選択</option>
+                  <option value={NEW_ITEM}>＋新しい品名を登録（初品）</option>
+                  {itemOptions.map((option) => (
+                    <option key={`${option.item.id}-${option.name}`} value={option.name}>
+                      {option.name}
+                    </option>
+                  ))}
+                  {/* An order taken under a name the list no longer has (an older spelling). */}
+                  {!newItemMode &&
+                  form.project_name &&
+                  !itemOptions.some((option) => option.name === form.project_name) ? (
+                    <option value={form.project_name}>{form.project_name}</option>
+                  ) : null}
+                </select>
+                {newItemMode ? (
+                  <input
+                    id="order-new-item"
+                    type="text"
+                    value={form.project_name}
+                    onChange={(event) => changeProjectName(event.target.value)}
+                    placeholder="新しい品名を入力（例：近鉄_H2N2978_L1）"
+                    aria-label="新しい品名"
+                    autoFocus
+                  />
+                ) : null}
+                <span className="hint">
+                  {!form.customer_id
+                    ? "先に顧客を選択してください。"
+                    : newItemMode
+                      ? "保存すると品名マスタにも登録され、納品台帳でも選べるようになります。"
+                      : "選択した顧客の品名を、アルファベット・五十音順で表示しています。"}
+                </span>
               </div>
 
               <div className="field">
@@ -1036,9 +1157,6 @@ export default function OrdersPage() {
           </form>
         ) : null}
       </Modal>
-
-      <OrderDetailModal order={selectedOrder} onClose={() => setSelectedOrder(null)} />
-
     </>
   );
 }

@@ -187,7 +187,7 @@ export default function SalesDataPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">納品台帳</h1>
-          <p className="page-subtitle">日々の納品・売上明細を検索できます。</p>
+          <p className="page-subtitle">日々の納品・売上明細を検索できます。行をクリックすると編集画面を開きます。</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn btn-primary" type="button" onClick={() => setQuickOpen(true)}>
@@ -362,7 +362,11 @@ export default function SalesDataPage() {
                   </thead>
                   <tbody>
                     {data.items.map((row, index) => (
-                      <tr key={row.id}>
+                      <tr
+                        key={row.id}
+                        className="clickable-row"
+                        onClick={() => setEditingRecord(row)}
+                      >
                         <td className="mono">
                           {(data.page - 1) * data.page_size + index + 1}
                         </td>
@@ -421,16 +425,6 @@ export default function SalesDataPage() {
                               }}
                             >
                               複製
-                            </button>
-                            <button
-                              className="btn btn-secondary btn-sm"
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setEditingRecord(row);
-                              }}
-                            >
-                              編集
                             </button>
                             <button
                               className="btn btn-danger btn-sm"
