@@ -115,6 +115,9 @@ export type Order = {
   month_count: number | null;
   fiscal_year: number | null;
   created_at: string;
+  // The quote it was transferred (転記) from.
+  quote_id: number | null;
+  quote_no: string | null;
   lines: OrderLine[];
 };
 
@@ -172,6 +175,9 @@ export type Quote = {
   initial_after: number;
   final_amount: number;
   created_at: string;
+  // The 受注台帳 or 納品台帳 row it was transferred (転記) to; 「転記しない」 chosen.
+  transfer: QuoteTransfer | null;
+  transfer_declined: boolean;
   lines: QuoteLine[];
 };
 
@@ -461,6 +467,41 @@ export type SalesRecord = {
   delivery_line_id: number | null;
   invoice_id: number | null;
   is_invoiced: boolean;
+  quote_id: number | null;
+};
+
+// ---------------------------------------------------------------- 見積→受注台帳/納品台帳 転記
+
+export type QuoteTransfer = {
+  kind: "order" | "sales";
+  id: number;
+  label: string;
+  // Tied to a row entered by hand instead of transferred: undoing only unties it.
+  linked: boolean;
+};
+
+/** An accepted quote not transferred yet, offered when a 受注 or 納品 is entered by hand. */
+export type QuoteMatch = {
+  id: number;
+  quote_no: string;
+  quote_date: string;
+  project_name: string | null;
+  judgment: string | null;
+  quantity: number | null;
+  total_amount: number;
+  piece_price: number | null;
+};
+
+export type TransferUndo = { message: string };
+
+/** A row entered by hand that a quote being transferred may be the same as. */
+export type TransferRow = {
+  kind: "order" | "sales";
+  id: number;
+  label: string;
+  day: string | null;
+  quantity: number;
+  amount: number;
 };
 
 export type SalesPage = {

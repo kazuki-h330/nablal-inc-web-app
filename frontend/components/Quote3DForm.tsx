@@ -175,6 +175,7 @@ export default function Quote3DForm({
   customers,
   quote = null,
   copyFrom = null,
+  actions = null,
   onClose,
   onSaved,
 }: {
@@ -183,6 +184,8 @@ export default function Quote3DForm({
   quote?: Quote | null;
   /** A past quote to start a new one from (複製). Only used when `quote` is null. */
   copyFrom?: Quote | null;
+  /** Shown above the form when editing: 見積PDF, 複製, 削除 and the 転記 (見積 page). */
+  actions?: React.ReactNode;
   onClose: () => void;
   onSaved: (saved: Quote) => void;
 }) {
@@ -262,7 +265,7 @@ export default function Quote3DForm({
       setQuoteDate(quote ? source.quote_date.slice(0, 10) : today());
       setContactPerson(source.contact_person || "");
       setOrderSource(source.order_source || "");
-      // A copy starts undecided like a new quote; copying 受注 would also create an order.
+      // A copy starts undecided like a new quote (受注 would ask where to transfer it).
       setJudgment(quote ? source.judgment || "保留" : "保留");
       setBaseCharge(derivedBase);
       setOrderQuantity(quantity);
@@ -431,7 +434,7 @@ export default function Quote3DForm({
     <Modal
       open={open}
       wide
-      title={copying ? "3D見積を複製" : "3D見積を作成"}
+      title={copying ? "3D見積を複製" : quote ? "3D見積条件" : "3D見積を作成"}
       onClose={onClose}
       footer={
         <>
@@ -445,6 +448,7 @@ export default function Quote3DForm({
       }
     >
       <form id="quote-3d-form" className="quote3d-form" onSubmit={save}>
+        {quote ? actions : null}
         {error ? <div className="alert alert-error">{error}</div> : null}
         {copying ? (
           <div className="alert alert-info">

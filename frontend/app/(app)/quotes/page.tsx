@@ -13,7 +13,14 @@ import ReportView, { QUOTE_TABS_3D, QUOTE_TABS_L } from "@/components/ReportView
 import { QuoteStatusBadge } from "@/components/StatusBadge";
 import { apiFetch, apiJson } from "@/lib/api";
 import { formatDate, linePiecePrice, today, yen } from "@/lib/format";
-import type { Customer, Order, Quote } from "@/lib/types";
+import {
+  FROM_QUOTE_PARAM,
+  JUDGMENT_OPTIONS,
+  JUDGMENT_STATUS,
+  isAcceptedJudgment,
+  transferLabel,
+} from "@/lib/quoteTransfer";
+import type { Customer, Quote, TransferUndo } from "@/lib/types";
 
 type QuoteLineForm = {
   item_id: number | null;
@@ -56,23 +63,6 @@ const STATUS_OPTIONS = [
   { value: "on_hold", label: "保留" },
 ];
 
-const JUDGMENT_OPTIONS = [
-  "受注",
-  "特急受注",
-  "失注",
-  "保留",
-  "見積辞退",
-  "断り見積",
-];
-
-const JUDGMENT_STATUS: Record<string, string> = {
-  受注: "accepted",
-  特急受注: "accepted",
-  失注: "rejected",
-  保留: "on_hold",
-  見積辞退: "rejected",
-  断り見積: "rejected",
-};
 
 const PAGE_SIZE = 30;
 
@@ -161,7 +151,12 @@ export default function QuotesPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailQuote, setDetailQuote] = useState<Quote | null>(null);
   const [detailError, setDetailError] = useState("");
-  const [converting, setConverting] = useState(false);
+  // 転記 (lib/quoteTransfer.ts): where an accepted quote goes, and undoing it when its 判定 is
+  // changed back.
+  const [transferQuote, setTransferQuote] = useState<Quote | null>(null);
+  const [undoQuote, setUndoQuote] = useState<Quote | null>(null);
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferError, setTransferError] = useState("");
 
   async function loadAll(search = query, status = statusFilter, origin = quoteType) {
     setLoading(true);
@@ -283,6 +278,148 @@ export default function QuotesPage() {
     loadAll();
   }
 
+  // Called with the quote as it was before saving (null for a new one) and as saved:
+  // 受注/特急受注 asks where to transfer it; a 判定 changed back asks about undoing the transfer.
+  function afterQuoteSaved(before: Pick<Quote, "judgment"> | null, saved: Quote) {
+    const wasAccepted = isAcceptedJudgment(before?.judgment);
+    const nowAccepted = isAcceptedJudgment(saved.judgment);
+    if (nowAccepted && !wasAccepted && !saved.transfer) {
+      openTransfer(saved);
+    } else if (!nowAccepted && wasAccepted && saved.transfer) {
+      setTransferError("");
+      setUndoQuote(saved);
+    }
+  }
+
+  function openTransfer(quote: Quote) {
+    setTransferError("");
+    setTransferQuote(quote);
+  }
+
+  // 受注台帳へ転記 / 納品台帳へ転記: that ledger's form opens filled in from the quote.
+  function transferTo(target: "orders" | "sales") {
+    if (!transferQuote) return;
+    router.push(`/${target}?${FROM_QUOTE_PARAM}=${transferQuote.id}`);
+  }
+
+  async function declineTransfer() {
+    if (!transferQuote) return;
+    setTransferBusy(true);
+    setTransferError("");
+    try {
+      const updated = await apiJson<Quote>(`/quotes/${transferQuote.id}`, "PUT", { transfer_declined: true });
+      setQuotes((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      if (detailQuote?.id === updated.id) setDetailQuote(updated);
+      setNotice(`見積 ${updated.quote_no} は転記しませんでした。`);
+      setTransferQuote(null);
+    } catch (err) {
+      setTransferError(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setTransferBusy(false);
+    }
+  }
+
+  async function undoTransfer() {
+    if (!undoQuote) return;
+    setTransferBusy(true);
+    setTransferError("");
+    try {
+      const result = await apiFetch<TransferUndo>(`/quotes/${undoQuote.id}/transfer`, { method: "DELETE" });
+      setNotice(result.message);
+      setUndoQuote(null);
+      if (detailQuote?.id === undoQuote.id) {
+        setDetailQuote(await apiFetch<Quote>(`/quotes/${undoQuote.id}`));
+      }
+      await loadAll();
+    } catch (err) {
+      setTransferError(err instanceof Error ? err.message : "取り消しに失敗しました。");
+    } finally {
+      setTransferBusy(false);
+    }
+  }
+
+  function transferTarget(quote: Quote): string {
+    if (!quote.transfer) return "";
+    if (quote.transfer.kind === "order") return `/orders?q=${encodeURIComponent(quote.transfer.label)}`;
+    // A 納品台帳 label is "<date> <品名>".
+    const itemName = quote.transfer.label.split(" ").slice(1).join(" ");
+    return `/sales?q=${encodeURIComponent(itemName)}`;
+  }
+
+  // The bar above an editor (見積条件): what the 見積の詳細 window offered, now that a click on a
+  // row opens the editor.
+  function editorActions(quote: Quote | null, close: () => void) {
+    if (!quote) return null;
+    const accepted = isAcceptedJudgment(quote.judgment);
+    return (
+      <div className="quote-edit-actions">
+        <div className="quote-edit-actions-facts">
+          <span className="mono">{quote.quote_no}</span>
+          {quote.transfer ? (
+            <span>
+              転記済：<strong>{transferLabel(quote)}</strong>
+            </span>
+          ) : accepted ? (
+            <span>{quote.transfer_declined ? "転記しない" : "未転記"}</span>
+          ) : null}
+        </div>
+        <div className="quote-edit-actions-buttons">
+          {accepted && !quote.transfer ? (
+            <button
+              className="btn btn-primary btn-sm"
+              type="button"
+              onClick={() => {
+                close();
+                openTransfer(quote);
+              }}
+            >
+              受注台帳・納品台帳へ転記
+            </button>
+          ) : null}
+          {quote.transfer ? (
+            <button
+              className="btn btn-secondary btn-sm"
+              type="button"
+              onClick={() => router.push(transferTarget(quote))}
+            >
+              転記先を見る
+            </button>
+          ) : null}
+          <a
+            className="btn btn-secondary btn-sm"
+            href={`/quotes/print?id=${quote.id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            見積PDF
+          </a>
+          <button
+            className="btn btn-secondary btn-sm"
+            type="button"
+            onClick={() => {
+              close();
+              openCopy(quote);
+            }}
+          >
+            複製
+          </button>
+          {quote.source !== "legacy" ? (
+            <button
+              className="btn btn-danger btn-sm"
+              type="button"
+              onClick={() => {
+                close();
+                remove(quote);
+              }}
+            >
+              削除
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   function updateForm<K extends keyof QuoteForm>(key: K, value: QuoteForm[K]) {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
   }
@@ -362,33 +499,12 @@ export default function QuotesPage() {
         judgment: value || null,
         status,
       });
+      const before = detailQuote;
       setDetailQuote(updated);
       setQuotes((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      afterQuoteSaved(before, updated);
     } catch (err) {
       setDetailError(err instanceof Error ? err.message : "判定の変更に失敗しました。");
-    }
-  }
-
-  async function convertToOrder() {
-    if (!detailQuote) return;
-    if (
-      !window.confirm(
-        `見積「${detailQuote.quote_no}」を受注に変換しますか？\n受注一覧に新しい受注が追加されます。`,
-      )
-    ) {
-      return;
-    }
-    setConverting(true);
-    setDetailError("");
-    try {
-      await apiJson<Order>(`/quotes/${detailQuote.id}/convert-to-order`, "POST");
-      setDetailOpen(false);
-      router.push("/orders");
-      router.refresh();
-    } catch (err) {
-      setDetailError(err instanceof Error ? err.message : "受注への変換に失敗しました。");
-    } finally {
-      setConverting(false);
     }
   }
 
@@ -478,17 +594,12 @@ export default function QuotesPage() {
     };
 
     try {
-      if (editing) {
-        await apiJson<Quote>(`/quotes/${editing.id}`, "PUT", payload);
-      } else {
-        await apiJson<Quote>("/quotes", "POST", payload);
-      }
+      const saved = editing
+        ? await apiJson<Quote>(`/quotes/${editing.id}`, "PUT", payload)
+        : await apiJson<Quote>("/quotes", "POST", payload);
       setModalOpen(false);
-      setNotice(
-        form.status === "accepted" && editing?.status !== "accepted"
-          ? "見積を「受注」にしたため、受注台帳へ自動転記しました。"
-          : "",
-      );
+      setNotice("");
+      afterQuoteSaved(editing, saved);
       await loadAll();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "保存に失敗しました。");
@@ -498,7 +609,8 @@ export default function QuotesPage() {
   }
 
   async function remove(quote: Quote) {
-    if (!window.confirm(`見積「${quote.quote_no}」を削除しますか？\nこの操作は取り消せません。`)) return;
+    const kept = quote.transfer ? `\n転記した行（${transferLabel(quote)}）は削除されずに残ります。` : "";
+    if (!window.confirm(`見積「${quote.quote_no}」を削除しますか？\nこの操作は取り消せません。${kept}`)) return;
     try {
       await apiFetch(`/quotes/${quote.id}`, { method: "DELETE" });
       await loadAll();
@@ -546,7 +658,7 @@ export default function QuotesPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">見積</h1>
-          <p className="page-subtitle">見積の作成と状況を管理します。</p>
+          <p className="page-subtitle">見積の作成と状況を管理します。行をクリックすると見積条件（編集画面）を開きます。</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <a className="btn btn-secondary" href="#quote-graphs">
@@ -793,7 +905,8 @@ export default function QuotesPage() {
               quotes={quotes}
               customers={customers}
               quoteType={quoteType}
-              onSelect={(quote) => openDetail(quote)}
+              // Imported quotes have no 見積条件 to edit: they open in the 詳細 view.
+              onSelect={(quote) => (quote.source === "legacy" ? openDetail(quote) : openEdit(quote))}
               onCopy={openCopy}
             />
           </div>
@@ -817,6 +930,7 @@ export default function QuotesPage() {
       >
         {form ? (
           <form id="quote-form" onSubmit={save}>
+            {editorActions(editing, () => setModalOpen(false))}
             {formError ? <div className="alert alert-error">{formError}</div> : null}
 
             <div className="form-grid">
@@ -1197,14 +1311,16 @@ export default function QuotesPage() {
                 削除
               </button>
             ) : null}
-            {detailQuote?.source === "manual" && detailQuote.status !== "accepted" ? (
+            {detailQuote && isAcceptedJudgment(detailQuote.judgment) && !detailQuote.transfer ? (
               <button
                 className="btn btn-primary"
                 type="button"
-                onClick={convertToOrder}
-                disabled={converting}
+                onClick={() => {
+                  setDetailOpen(false);
+                  openTransfer(detailQuote);
+                }}
               >
-                {converting ? "変換中..." : "受注に変換"}
+                受注台帳・納品台帳へ転記
               </button>
             ) : null}
           </>
@@ -1213,6 +1329,11 @@ export default function QuotesPage() {
         {detailQuote ? (
           <>
             {detailError ? <div className="alert alert-error">{detailError}</div> : null}
+            {detailQuote.transfer ? (
+              <div className="alert alert-info">
+                転記済：<strong>{transferLabel(detailQuote)}</strong>
+              </div>
+            ) : null}
             <div className="detail-grid">
               <div>
                 <div className="small muted">見積番号</div>
@@ -1335,6 +1456,10 @@ export default function QuotesPage() {
         customers={customers}
         quote={calcEditQuote}
         copyFrom={calcCopyQuote}
+        actions={editorActions(calcEditQuote, () => {
+          setCalcOpen(false);
+          setCalcEditQuote(null);
+        })}
         onClose={() => {
           setCalcOpen(false);
           setCalcEditQuote(null);
@@ -1345,6 +1470,7 @@ export default function QuotesPage() {
           setCalcEditQuote(null);
           setCalcCopyQuote(null);
           copySaved(calcCopyQuote, saved);
+          afterQuoteSaved(calcEditQuote, saved);
         }}
       />
 
@@ -1353,6 +1479,10 @@ export default function QuotesPage() {
         customers={customers}
         quote={calc3DEditQuote}
         copyFrom={calc3DCopyQuote}
+        actions={editorActions(calc3DEditQuote, () => {
+          setCalc3DOpen(false);
+          setCalc3DEditQuote(null);
+        })}
         onClose={() => {
           setCalc3DOpen(false);
           setCalc3DEditQuote(null);
@@ -1363,8 +1493,102 @@ export default function QuotesPage() {
           setCalc3DEditQuote(null);
           setCalc3DCopyQuote(null);
           copySaved(calc3DCopyQuote, saved);
+          afterQuoteSaved(calc3DEditQuote, saved);
         }}
       />
+
+      {/* 判定 → 受注/特急受注: where the quote goes (client request 2026-12-26). */}
+      <Modal
+        open={transferQuote !== null}
+        title="受注台帳・納品台帳への転記"
+        onClose={() => setTransferQuote(null)}
+      >
+        {transferQuote ? (
+          <div className="transfer-choice">
+            {transferError ? <div className="alert alert-error">{transferError}</div> : null}
+            <p className="transfer-choice-lead">
+              見積 <span className="mono">{transferQuote.quote_no}</span> を「{transferQuote.judgment}」にしました。転記先を選んでください。
+            </p>
+            <div className="transfer-choice-facts">
+              <span>{transferQuote.customer_name}</span>
+              <span>{transferQuote.project_name || "—"}</span>
+              {transferQuote.lines[0] ? (
+                <span>数量 {transferQuote.lines[0].quantity.toLocaleString("ja-JP")}</span>
+              ) : null}
+              <span>{yen(transferQuote.total_amount)}</span>
+            </div>
+            <div className="transfer-choice-buttons">
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={transferBusy}
+                onClick={() => transferTo("orders")}
+              >
+                受注台帳へ転記
+              </button>
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={transferBusy}
+                onClick={() => transferTo("sales")}
+              >
+                納品台帳へ転記
+              </button>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={transferBusy}
+                onClick={declineTransfer}
+              >
+                {transferBusy ? "保存中..." : "転記しない"}
+              </button>
+            </div>
+            <p className="small muted transfer-choice-hint">
+              選んだ台帳の入力画面が、見積の内容（顧客・品名・数量・単価）を入れた状態で開きます。納期や納品日を確認して保存してください。
+              「転記しない」を選んでも、あとから見積条件の画面で転記できます。
+            </p>
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* 判定 changed back from 受注/特急受注: asked, not done by itself (client OK 2026-12-26). */}
+      <Modal
+        open={undoQuote !== null}
+        title="転記した行の取り消し"
+        onClose={() => setUndoQuote(null)}
+        footer={
+          <>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              disabled={transferBusy}
+              onClick={() => setUndoQuote(null)}
+            >
+              取り消さない
+            </button>
+            <button className="btn btn-danger" type="button" disabled={transferBusy} onClick={undoTransfer}>
+              {transferBusy ? "処理中..." : "取り消す"}
+            </button>
+          </>
+        }
+      >
+        {undoQuote ? (
+          <div className="transfer-choice">
+            {transferError ? <div className="alert alert-error">{transferError}</div> : null}
+            <p className="transfer-choice-lead">
+              見積 <span className="mono">{undoQuote.quote_no}</span> の判定を「{undoQuote.judgment || "未判定"}」に変更しました。この見積は
+              <strong>{transferLabel(undoQuote)}</strong> に転記されています。転記した行を取り消しますか？
+            </p>
+            <p className="small muted">
+              {undoQuote.transfer?.linked
+                ? "この見積は直接入力された行に紐づけています。取り消すと紐づけだけを解除し、行はそのまま残ります。"
+                : undoQuote.transfer?.kind === "order"
+                  ? "受注を削除します。納品記録がある受注は削除せず、状態を「取消」にします。"
+                  : "納品台帳の行を削除します。請求済みの行は取り消せません。"}
+            </p>
+          </div>
+        ) : null}
+      </Modal>
 
       <div id="quote-graphs" style={{ marginTop: 28 }}>
         <h2 className="report-title">見積グラフ（{quoteType}）</h2>

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -7,11 +7,26 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Customer, Delivery, Item, Order, OrderLine, Quote, QuoteLine, User
+from ..models import Customer, Item, Quote, QuoteLine, SalesRecord, User
 from ..operation_log import log_operation
-from ..order_progress import recount_order
-from ..schemas import OrderRead, QuoteCreate, QuoteListRead, QuoteRead, QuoteUpdate
-from .orders import next_order_no
+from ..quote_transfer import (
+    ACCEPTED_JUDGMENTS,
+    describe_row,
+    existing_rows,
+    link_row,
+    open_quotes,
+    undo_transfer,
+)
+from ..schemas import (
+    QuoteCreate,
+    QuoteLinkRequest,
+    QuoteListRead,
+    QuoteMatchRead,
+    QuoteRead,
+    QuoteUpdate,
+    TransferRowRead,
+    TransferUndoRead,
+)
 
 router = APIRouter(
     prefix="/quotes",
@@ -83,64 +98,6 @@ def build_lines(db: Session, lines_data: list) -> list[QuoteLine]:
     return lines
 
 
-def ensure_order_for_quote(quote: Quote, db: Session) -> Order | None:
-    """Create (or reuse) the order for an accepted quote."""
-    if quote.status != "accepted":
-        return None
-
-    existing = db.query(Order).filter(Order.quote_id == quote.id).first()
-    if existing is None:
-        existing = db.query(Order).filter(Order.notes.like(f"%{quote.quote_no}%")).first()
-        if existing is not None:
-            existing.quote_id = quote.id
-    if existing is not None:
-        return existing
-
-    order_lines: list[OrderLine] = []
-    for line in quote.lines:
-        quantity = line.quantity or 1
-        total = line.line_total
-        unit_price = round(total / quantity) if quantity else total
-        order_lines.append(
-            OrderLine(
-                item_id=line.item_id,
-                description=line.item_name or quote.project_name or quote.quote_no,
-                quantity=quantity,
-                unit_price=unit_price,
-                delivered_quantity=0,
-            )
-        )
-    if not order_lines:
-        quantity = quote.quantity or 1
-        unit_price = round(quote.total_amount / quantity) if quantity else quote.total_amount
-        order_lines.append(
-            OrderLine(
-                item_id=None,
-                description=quote.project_name or quote.quote_no,
-                quantity=quantity,
-                unit_price=unit_price,
-                delivered_quantity=0,
-            )
-        )
-
-    order = Order(
-        order_no=next_order_no(db),
-        customer_id=quote.customer_id,
-        project_name=quote.project_name,
-        order_date=quote.quote_date,
-        due_date=None,
-        status="open",
-        notes=f"見積 {quote.quote_no} から自動転記",
-        total_amount=quote.total_amount,
-        quote_id=quote.id,
-        lines=order_lines,
-    )
-    db.add(order)
-    # 納品台帳 rows for this customer and 品名 since the quote date can count for it.
-    recount_order(db, order)
-    return order
-
-
 @router.get("", response_model=list[QuoteListRead])
 def list_quotes(
     q: str | None = None,
@@ -149,8 +106,11 @@ def list_quotes(
     judgment: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[Quote]:
-    # Lines load in one extra query for piece_price (見積単価) instead of one per quote.
-    query = db.query(Quote).options(joinedload(Quote.customer), selectinload(Quote.lines))
+    # Lines load in one extra query for piece_price (見積単価) instead of one per quote, and the
+    # 受注 each was transferred (転記) to in another.
+    query = db.query(Quote).options(
+        joinedload(Quote.customer), selectinload(Quote.lines), selectinload(Quote.order)
+    )
     if q and q.strip():
         needle = f"%{q.strip()}%"
         query = query.filter(
@@ -166,7 +126,21 @@ def list_quotes(
         query = query.filter(Quote.origin == origin)
     if judgment:
         query = query.filter(Quote.judgment == judgment)
-    return query.order_by(Quote.quote_date.desc(), Quote.id.desc()).all()
+    quotes = query.order_by(Quote.quote_date.desc(), Quote.id.desc()).all()
+    delivered = {
+        record.quote_id: record
+        for record in db.query(SalesRecord).filter(SalesRecord.quote_id.is_not(None))
+    }
+    for quote in quotes:
+        quote._sales_transfer = delivered.get(quote.id)
+    return quotes
+
+
+@router.get("/open-for-transfer", response_model=list[QuoteMatchRead])
+def list_open_for_transfer(customer_id: int, item_name: str, db: Session = Depends(get_db)) -> list[Quote]:
+    """Accepted quotes of this customer and 品名 not transferred yet: asked about when a 受注 or
+    納品 is entered by hand, so the same order is not entered twice (quote_transfer.py)."""
+    return open_quotes(db, customer_id, item_name)
 
 
 @router.post("", response_model=QuoteRead, status_code=status.HTTP_201_CREATED)
@@ -216,7 +190,7 @@ def create_quote(payload: QuoteCreate, request: Request, db: Session = Depends(g
     )
     db.add(quote)
     db.flush()
-    ensure_order_for_quote(quote, db)
+    # 受注/特急受注 no longer writes a 受注 here: the screen asks where to transfer it.
     log_operation(db, user=current_user, action="create_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, request=request)
     db.commit()
     db.refresh(quote)
@@ -237,8 +211,10 @@ def update_quote(quote_id: int, payload: QuoteUpdate, request: Request, db: Sess
     if not quote:
         raise HTTPException(status_code=404, detail="見積が見つかりません。")
 
-    old_status = quote.status
     data = payload.model_dump(exclude_unset=True)
+    if "transfer_declined" in data:
+        declined = data.pop("transfer_declined")
+        quote.transfer_declined_at = datetime.now(timezone.utc) if declined else None
     if "customer_id" in data:
         validate_customer(db, data["customer_id"])
 
@@ -265,16 +241,10 @@ def update_quote(quote_id: int, payload: QuoteUpdate, request: Request, db: Sess
         if mapped:
             quote.judgment = mapped
 
-    if old_status != "accepted" and quote.status == "accepted":
-        ensure_order_for_quote(quote, db)
-    if quote.status in {"rejected", "on_hold", "lost"}:
-        linked = db.query(Order).filter(Order.quote_id == quote.id).first()
-        if linked is not None and "自動転記" in (linked.notes or ""):
-            has_delivery = db.query(Delivery).filter(Delivery.order_id == linked.id).first()
-            if has_delivery is None:
-                db.delete(linked)
-            else:
-                linked.status = "cancelled"
+    # 判定 no longer adds or removes a 受注 by itself: the screen asks (quote_transfer.py). A quote
+    # no longer accepted forgets 「転記しない」, so accepting it again asks again.
+    if quote.judgment not in ACCEPTED_JUDGMENTS:
+        quote.transfer_declined_at = None
     log_operation(db, user=current_user, action="update_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, request=request)
     db.commit()
     db.refresh(quote)
@@ -287,22 +257,59 @@ def delete_quote(quote_id: int, request: Request, db: Session = Depends(get_db),
     if not quote:
         raise HTTPException(status_code=404, detail="見積が見つかりません。")
     log_operation(db, user=current_user, action="delete_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, request=request)
+    # A 納品台帳 row transferred from it stays, untied (SQLite does not apply ON DELETE SET NULL).
+    db.query(SalesRecord).filter(SalesRecord.quote_id == quote.id).update({SalesRecord.quote_id: None})
     db.delete(quote)
     db.commit()
 
 
-@router.post("/{quote_id}/convert-to-order", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
-def convert_quote_to_order(quote_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Order:
+@router.get("/{quote_id}/existing-rows", response_model=list[TransferRowRead])
+def list_existing_rows(
+    quote_id: int,
+    target: str,
+    customer_id: int,
+    item_name: str,
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Rows of this customer and 品名 entered by hand in the ledger the quote is being transferred
+    to: the screen offers to tie the quote to one instead of adding another."""
     quote = db.get(Quote, quote_id)
     if not quote:
         raise HTTPException(status_code=404, detail="見積が見つかりません。")
-    quote.status = "accepted"
-    if quote.judgment not in ("受注", "特急受注"):
-        quote.judgment = "受注"
-    order = ensure_order_for_quote(quote, db)
-    if order is None:
-        raise HTTPException(status_code=400, detail="受注に転記できませんでした。")
-    log_operation(db, user=current_user, action="convert_quote_to_order", target_type="order", target_id=order.id, target_label=order.order_no, detail=f"見積 {quote.quote_no} → 受注転記", request=request)
+    return existing_rows(db, quote, target, customer_id, item_name)
+
+
+@router.post("/{quote_id}/link", response_model=QuoteRead)
+def link_quote(
+    quote_id: int,
+    payload: QuoteLinkRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Quote:
+    """Tie the quote to a 受注 or 納品台帳 row entered by hand (counts as its transfer)."""
+    quote = db.get(Quote, quote_id)
+    if not quote:
+        raise HTTPException(status_code=404, detail="見積が見つかりません。")
+    row = link_row(db, quote, payload.target, payload.id)
+    log_operation(db, user=current_user, action="link_quote", target_type="quote", target_id=quote.id, target_label=quote.quote_no, detail=f"見積 {quote.quote_no} → {describe_row(row)} に紐づけ", request=request)
     db.commit()
-    db.refresh(order)
-    return order
+    db.refresh(quote)
+    return quote
+
+
+@router.delete("/{quote_id}/transfer", response_model=TransferUndoRead)
+def delete_transfer(
+    quote_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Undo the quote's transfer, asked when its 判定 is changed back from 受注/特急受注."""
+    quote = db.get(Quote, quote_id)
+    if not quote:
+        raise HTTPException(status_code=404, detail="見積が見つかりません。")
+    message = undo_transfer(db, quote)
+    log_operation(db, user=current_user, action="undo_quote_transfer", target_type="quote", target_id=quote.id, target_label=quote.quote_no, detail=message, request=request)
+    db.commit()
+    return {"message": message}

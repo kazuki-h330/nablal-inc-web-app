@@ -1,13 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import Modal from "@/components/Modal";
-import { apiJson } from "@/lib/api";
+import TransferCheckPanel from "@/components/TransferCheckPanel";
+import { apiFetch, apiJson } from "@/lib/api";
 import { closingDayLabel, salesMonthFor, salesMonthLabel } from "@/lib/closingDay";
-import { customerDisplayName, today, shortCustomerName } from "@/lib/format";
+import {
+  customerDisplayName,
+  formatDate,
+  linePiecePrice,
+  today,
+  shortCustomerName,
+} from "@/lib/format";
 import { customerItemOptions } from "@/lib/itemOptions";
-import type { Customer, Item, SalesRecord } from "@/lib/types";
+import { matchQuoteItem, quoteItemLabel } from "@/lib/quoteTransfer";
+import type { Customer, Item, Quote, QuoteMatch, SalesRecord, TransferRow } from "@/lib/types";
+
+type SalesPayload = {
+  customer_name: string;
+  item_name: string;
+  notes: string | null;
+  [key: string]: unknown;
+};
+
+// Asked before a new 納品台帳 row is saved, so the same order is not entered twice
+// (lib/quoteTransfer.ts).
+type TransferCheck =
+  | { mode: "rows"; rows: TransferRow[]; payload: SalesPayload }
+  | { mode: "quotes"; quotes: QuoteMatch[]; payload: SalesPayload };
 
 function currentMonth(): string {
   const now = new Date();
@@ -20,6 +41,7 @@ export default function QuickSalesModal({
   items,
   record = null,
   copyFrom = null,
+  fromQuote = null,
   onClose,
   onSaved,
 }: {
@@ -28,8 +50,11 @@ export default function QuickSalesModal({
   items: Item[];
   record?: SalesRecord | null;
   copyFrom?: SalesRecord | null;
+  /** A quote being transferred (転記) here, from the 見積 screen (/sales?from_quote=ID). */
+  fromQuote?: Quote | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** `message`: what was done, for the page to show (a transfer or a tie to a quote). */
+  onSaved: (message?: string) => void;
 }) {
   const [customerId, setCustomerId] = useState(0);
   const [itemName, setItemName] = useState("");
@@ -44,9 +69,39 @@ export default function QuickSalesModal({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fromQuoteMatched, setFromQuoteMatched] = useState(true);
+  const [check, setCheck] = useState<TransferCheck | null>(null);
+  const checkRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (check) checkRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [check]);
 
   useEffect(() => {
     if (!open) return;
+    setCheck(null);
+    if (fromQuote && !record && !copyFrom) {
+      // 転記: filled in from the quote. Its 品名 is the customer's 品名 it matches (納品台帳
+      // spelling), else left to be picked, as 受注残 counts rows of exactly the same 品名.
+      const customer = customers.find((item) => item.id === fromQuote.customer_id);
+      const matched = matchQuoteItem(customerItemOptions(items, fromQuote.customer_id), fromQuote);
+      const line = fromQuote.lines[0];
+      const day = today();
+      setCustomerId(customer?.id ?? 0);
+      setItemName(matched ?? "");
+      setFromQuoteMatched(matched !== null);
+      setNewItemMode(false);
+      setCompletionDate(day);
+      setSalesMonth(salesMonthFor(day, customer?.closing_day) ?? currentMonth());
+      setQuantity(line?.quantity || fromQuote.quantity || 1);
+      setUnit(fromQuote.unit || "個");
+      setUnitPrice(line ? linePiecePrice(line) : fromQuote.piece_price ?? fromQuote.total_amount);
+      setProcessType(fromQuote.origin === "3D" ? "計測" : "加工");
+      setCustomerOrderNo("");
+      setNotes("");
+      setError("");
+      return;
+    }
     const source = record ?? copyFrom;
     if (source) {
       const shortName = shortCustomerName(source.customer_name);
@@ -88,7 +143,7 @@ export default function QuickSalesModal({
     setCustomerOrderNo("");
     setNotes("");
     setError("");
-  }, [open, customers, record, copyFrom]);
+  }, [open, customers, items, record, copyFrom, fromQuote]);
 
   const total = Number(quantity) * Number(unitPrice);
 
@@ -130,8 +185,11 @@ export default function QuickSalesModal({
           unit_price: Number(unitPrice),
         });
         finalItemName = created.name;
+        // Now in 品名マスタ: if saving the row fails below, a retry does not add it again.
+        setNewItemMode(false);
+        setItemName(finalItemName);
       }
-      const payload = {
+      const payload: SalesPayload = {
         customer_name: customerDisplayName(customer),
         item_name: finalItemName,
         sales_month: salesMonth,
@@ -143,14 +201,73 @@ export default function QuickSalesModal({
         customer_order_no: customerOrderNo.trim() || null,
         notes: notes.trim() || null,
       };
-      if (record) {
-        await apiJson<SalesRecord>(`/analytics/sales/record/${record.id}`, "PUT", payload);
-      } else {
-        await apiJson<SalesRecord>("/analytics/sales", "POST", payload);
+      if (!record) {
+        setSaving(false);
+        await createRow(payload, true, fromQuote, customer.id);
+        return;
       }
+      await apiJson<SalesRecord>(`/analytics/sales/record/${record.id}`, "PUT", payload);
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // A new row. First (checkFirst) it looks for what would make it a duplicate: for a transfer,
+  // rows of that customer and 品名 entered by hand since the quote; for one entered by hand,
+  // accepted quotes of that customer and 品名 not transferred yet. Either is asked about.
+  async function createRow(
+    payload: SalesPayload,
+    checkFirst: boolean,
+    quote: Pick<Quote, "id" | "quote_no"> | null,
+    selectedCustomerId: number,
+  ) {
+    setSaving(true);
+    setError("");
+    try {
+      if (checkFirst) {
+        const params = new URLSearchParams({
+          customer_id: String(selectedCustomerId),
+          item_name: payload.item_name,
+        });
+        if (quote) {
+          params.set("target", "sales");
+          const rows = await apiFetch<TransferRow[]>(`/quotes/${quote.id}/existing-rows?${params}`);
+          if (rows.length > 0) {
+            setCheck({ mode: "rows", rows, payload });
+            return;
+          }
+        } else {
+          const quotes = await apiFetch<QuoteMatch[]>(`/quotes/open-for-transfer?${params}`);
+          if (quotes.length > 0) {
+            setCheck({ mode: "quotes", quotes, payload });
+            return;
+          }
+        }
+      }
+      await apiJson<SalesRecord>("/analytics/sales", "POST", quote ? { ...payload, quote_id: quote.id } : payload);
+      setCheck(null);
+      onSaved(quote ? `見積 ${quote.quote_no} を納品台帳に転記しました。` : undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // The quote is the row already entered by hand: tie them instead of adding another.
+  async function linkQuote(row: TransferRow) {
+    if (!fromQuote) return;
+    setSaving(true);
+    setError("");
+    try {
+      await apiJson<Quote>(`/quotes/${fromQuote.id}/link`, "POST", { target: "sales", id: row.id });
+      setCheck(null);
+      onSaved(`見積 ${fromQuote.quote_no} を納品台帳の行（${formatDate(row.day)} ${row.label}）に紐づけました。`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "紐づけに失敗しました。");
     } finally {
       setSaving(false);
     }
@@ -160,14 +277,21 @@ export default function QuickSalesModal({
     <Modal
       open={open}
       wide
-      title={record ? "納品を編集" : copyFrom ? "納品をコピー" : "納品を追加"}
+      title={
+        record ? "納品を編集" : copyFrom ? "納品をコピー" : fromQuote ? "見積から納品台帳へ転記" : "納品を追加"
+      }
       onClose={onClose}
       footer={
         <>
           <button className="btn btn-secondary" type="button" onClick={onClose}>
             キャンセル
           </button>
-          <button className="btn btn-primary" type="submit" form="quick-sales-form" disabled={saving}>
+          <button
+            className="btn btn-primary"
+            type="submit"
+            form="quick-sales-form"
+            disabled={saving || check !== null}
+          >
             {saving ? "保存中..." : record ? "更新する" : "保存する"}
           </button>
         </>
@@ -175,6 +299,45 @@ export default function QuickSalesModal({
     >
       <form id="quick-sales-form" onSubmit={save}>
         {error ? <div className="alert alert-error">{error}</div> : null}
+        {check ? (
+          <div ref={checkRef}>
+            {check.mode === "rows" ? (
+              <TransferCheckPanel
+                mode="rows"
+                ledger="納品台帳"
+                quoteNo={fromQuote?.quote_no ?? ""}
+                rows={check.rows}
+                busy={saving}
+                onLink={linkQuote}
+                onCreate={() => createRow(check.payload, false, fromQuote, customerId)}
+                onBack={() => setCheck(null)}
+              />
+            ) : (
+              <TransferCheckPanel
+                mode="quotes"
+                ledger="納品台帳"
+                quotes={check.quotes}
+                busy={saving}
+                onTransfer={(quote) => createRow(check.payload, false, quote, customerId)}
+                onSkip={() => createRow(check.payload, false, null, customerId)}
+                onBack={() => setCheck(null)}
+              />
+            )}
+          </div>
+        ) : null}
+        {fromQuote && !record && !copyFrom ? (
+          <div className="alert alert-info">
+            <div>
+              見積 <span className="mono">{fromQuote.quote_no}</span>（{formatDate(fromQuote.quote_date)}・
+              {quoteItemLabel(fromQuote)}）から転記しています。品名・数量・単価・納品日を確認して保存してください。
+            </div>
+            {!fromQuoteMatched ? (
+              <div style={{ marginTop: 4 }}>
+                見積の品名「{quoteItemLabel(fromQuote)}」は品名一覧にありません。一覧から選ぶか、「＋新しい品名を登録」で登録してください。
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div className="alert alert-info" style={{ marginBottom: 14 }}>
           受注の「納品」からは自動で納品台帳に転記されます。同じ内容を手入力しないでください。
         </div>
@@ -238,7 +401,8 @@ export default function QuickSalesModal({
                 const value = event.target.value;
                 if (value === "__new__") {
                   setNewItemMode(true);
-                  setItemName("");
+                  // A quote's 品名 not in the list is likely a first-time part: start from its name.
+                  setItemName(fromQuote && !fromQuoteMatched ? quoteItemLabel(fromQuote) : "");
                   return;
                 }
                 setNewItemMode(false);

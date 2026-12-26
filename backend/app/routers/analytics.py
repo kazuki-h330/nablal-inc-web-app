@@ -12,6 +12,7 @@ from ..database import get_db
 from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, Quote, SalesRecord, User
 from ..operation_log import log_operation
 from ..order_progress import customer_for_record, find_customer, recount_item
+from ..quote_transfer import check_transferable, mark_transferred
 from ..naming import customer_display_name, customer_name_keys
 from ..order_numbers import split_customer_order_no
 from ..schemas import (
@@ -534,6 +535,8 @@ def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Dep
     customer = find_customer(db, payload.customer_name)
     record_name = customer_display_name(customer) if customer else payload.customer_name
     total = payload.total if payload.total is not None else payload.quantity * payload.unit_price
+    # Transferred (転記) from a quote: once per quote (quote_transfer.py).
+    quote = check_transferable(db, payload.quote_id) if payload.quote_id else None
     duplicate_filters = [
             SalesRecord.source_name == "納品連携",
             SalesRecord.customer_name == record_name,
@@ -545,6 +548,11 @@ def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Dep
         duplicate_filters.append(SalesRecord.sales_month == payload.sales_month)
     duplicate = db.query(SalesRecord).filter(*duplicate_filters).first()
     if duplicate:
+        if quote is not None and duplicate.quote_id is None:
+            duplicate.quote_id = quote.id
+            mark_transferred(quote, linked=True)
+            db.commit()
+            db.refresh(duplicate)
         return duplicate
     split_order_no, split_memo = split_customer_order_no(payload.notes)
     order_no = (payload.customer_order_no or "").strip() or split_order_no
@@ -565,13 +573,16 @@ def create_sales(payload: SalesRecordCreate, request: Request, db: Session = Dep
         process_type=payload.process_type or "加工",
         customer_order_no=order_no,
         notes=notes,
+        quote_id=quote.id if quote else None,
     )
     db.add(record)
+    if quote is not None:
+        mark_transferred(quote, linked=False)
     if customer is not None:
         # Counts against the oldest open order for this customer and 品名 (order_progress.py).
         recount_item(db, customer.id, payload.item_name)
     db.flush()
-    log_operation(db, user=current_user, action="create_sales", target_type="sales", target_id=record.id, target_label=payload.item_name, request=request)
+    log_operation(db, user=current_user, action="create_sales", target_type="sales", target_id=record.id, target_label=payload.item_name, detail=f"見積 {quote.quote_no} から転記" if quote else None, request=request)
     db.commit()
     db.refresh(record)
     return record

@@ -388,6 +388,14 @@ export default function QuoteHistoryTable({
                       <span className={`judgment-tag ${judgmentClass(quoteJudgment(quote))}`}>
                         {quoteJudgment(quote)}
                       </span>
+                      {quote.transfer ? (
+                        <span
+                          className="transfer-mark"
+                          title={`${quote.transfer.kind === "order" ? "受注台帳" : "納品台帳"} ${quote.transfer.label}`}
+                        >
+                          転記済
+                        </span>
+                      ) : null}
                     </td>
                     {onCopy ? (
                       <td className="quote-history-action">

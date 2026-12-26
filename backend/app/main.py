@@ -91,6 +91,8 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("initial_adjustment", "INTEGER DEFAULT 0 NOT NULL"),
         ("initial_after", "INTEGER DEFAULT 0 NOT NULL"),
         ("final_amount", "INTEGER DEFAULT 0 NOT NULL"),
+        ("transfer_declined_at", "TIMESTAMPTZ"),
+        ("transfer_linked_at", "TIMESTAMPTZ"),
     ],
     "invoice_lines": [
         ("unit", "VARCHAR(20) DEFAULT '個' NOT NULL"),
@@ -108,6 +110,7 @@ PENDING_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("claw_3_4", "VARCHAR(20)"),
         ("claw_3_5", "VARCHAR(20)"),
         ("closing_day", "VARCHAR(20)"),
+        ("quote_id", "INTEGER REFERENCES quotes(id) ON DELETE SET NULL"),
     ],
     "customers": [
         ("legacy_code", "VARCHAR(50)"),

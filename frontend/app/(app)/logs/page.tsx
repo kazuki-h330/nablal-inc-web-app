@@ -31,7 +31,7 @@ function pageNumbers(current: number, total: number): number[] {
 }
 
 const ACTION_CATEGORIES: { label: string; actions: string[] }[] = [
-  { label: "見積", actions: ["create_quote", "update_quote", "delete_quote", "convert_quote_to_order"] },
+  { label: "見積", actions: ["create_quote", "update_quote", "delete_quote", "convert_quote_to_order", "link_quote", "undo_quote_transfer"] },
   { label: "受注", actions: ["create_order", "update_order", "delete_order"] },
   { label: "納品", actions: ["create_delivery", "delete_delivery"] },
   { label: "請求書", actions: ["create_invoice", "update_invoice", "delete_invoice"] },

@@ -9,6 +9,7 @@ from ..database import get_db
 from ..models import Customer, Delivery, DeliveryLine, Item, Order, OrderLine, User
 from ..operation_log import log_operation
 from ..order_progress import recount_item, recount_order
+from ..quote_transfer import check_transferable, mark_transferred
 from ..schemas import OrderCreate, OrderRead, OrderUpdate
 from .deliveries import next_delivery_no
 
@@ -123,6 +124,8 @@ def list_orders(
 @router.post("", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
 def create_order(payload: OrderCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Order:
     validate_customer(db, payload.customer_id)
+    # Transferred (転記) from a quote: once per quote (quote_transfer.py).
+    quote = check_transferable(db, payload.quote_id) if payload.quote_id else None
     lines = build_lines(db, payload.lines)
     project_name = payload.project_name
     if not project_name:
@@ -130,6 +133,7 @@ def create_order(payload: OrderCreate, request: Request, db: Session = Depends(g
         project_name = first.item.name if first.item_id and first.item else first.description
     order = Order(
         order_no=next_order_no(db),
+        quote_id=quote.id if quote else None,
         customer_id=payload.customer_id,
         project_name=project_name,
         order_date=payload.order_date,
@@ -145,12 +149,14 @@ def create_order(payload: OrderCreate, request: Request, db: Session = Depends(g
         lines=lines,
     )
     db.add(order)
+    if quote is not None:
+        mark_transferred(quote, linked=False)
     db.flush()
     if order.status == "completed":
         complete_order(db, order)
     # 納品台帳 rows newer than older orders can fill can now count for this one.
     recount_order(db, order)
-    log_operation(db, user=current_user, action="create_order", target_type="order", target_id=order.id, target_label=order.order_no, request=request)
+    log_operation(db, user=current_user, action="create_order", target_type="order", target_id=order.id, target_label=order.order_no, detail=f"見積 {quote.quote_no} から転記" if quote else None, request=request)
     db.commit()
     db.refresh(order)
     return order

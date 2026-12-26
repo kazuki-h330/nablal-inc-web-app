@@ -3970,6 +3970,138 @@ tbody tr:hover {
   grid-auto-flow: row dense;
 }
 
+/* 見積条件 (editor): the quote's number and 転記, with 見積PDF / 複製 / 削除. */
+.quote-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.quote-edit-actions-facts,
+.quote-edit-actions-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.quote-edit-actions-buttons {
+  gap: 8px;
+}
+
+/* 見積の一覧: a quote transferred to the 受注台帳 or 納品台帳. */
+.transfer-mark {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* 転記先を選ぶ / 転記した行の取り消し */
+.transfer-choice-lead {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.transfer-choice-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.transfer-choice-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.transfer-choice-hint {
+  margin: 12px 0 0;
+  line-height: 1.7;
+}
+
+@media (max-width: 640px) {
+  .transfer-choice-buttons {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* In the 受注/納品 forms: a possible duplicate, asked about before saving. */
+.transfer-check {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #e6cf7a;
+  border-radius: 10px;
+  background: var(--warning-soft);
+  font-size: 13px;
+}
+
+.transfer-check-title {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.transfer-check-text {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+
+.transfer-check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer-check-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.transfer-check-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.transfer-check-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.transfer-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .delivery-lines-row > td {
   padding: 10px 14px;
   background: var(--surface-2);

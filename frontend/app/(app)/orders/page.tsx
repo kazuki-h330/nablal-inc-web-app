@@ -1,17 +1,37 @@
 ﻿"use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import Modal from "@/components/Modal";
 import Pagination from "@/components/Pagination";
 import { OrderStatusBadge } from "@/components/StatusBadge";
+import TransferCheckPanel from "@/components/TransferCheckPanel";
 import { apiFetch, apiJson } from "@/lib/api";
-import { formatDate, today, yen } from "@/lib/format";
+import { formatDate, linePiecePrice, today, yen } from "@/lib/format";
 import { customerItemOptions } from "@/lib/itemOptions";
-import type { Customer, Item, Order } from "@/lib/types";
+import {
+  FROM_QUOTE_PARAM,
+  matchQuoteItem,
+  quoteItemLabel,
+  transferLabel,
+} from "@/lib/quoteTransfer";
+import type { Customer, Item, Order, Quote, QuoteMatch, TransferRow } from "@/lib/types";
 
 const NEW_ITEM = "__new__";
+
+type OrderPayload = {
+  customer_id: number;
+  project_name: string | null;
+  notes: string | null;
+  lines?: Array<{ description: string | null }>;
+  [key: string]: unknown;
+};
+
+// Asked before a new 受注 is saved, so the same order is not entered twice (lib/quoteTransfer.ts).
+type TransferCheck =
+  | { mode: "rows"; rows: TransferRow[]; payload: OrderPayload }
+  | { mode: "quotes"; quotes: QuoteMatch[]; payload: OrderPayload };
 
 type OrderLineForm = {
   item_id: number | null;
@@ -142,13 +162,26 @@ export default function OrdersPage() {
   const [showLines, setShowLines] = useState(false);
   // 「＋新しい品名を登録」: a first-time 品名, typed in and added to 品名マスタ on save.
   const [newItemMode, setNewItemMode] = useState(false);
+  // A quote being transferred (転記) here: /orders?from_quote=ID, from the 見積 screen.
+  const [fromQuote, setFromQuote] = useState<Quote | null>(null);
+  const [fromQuoteMatched, setFromQuoteMatched] = useState(true);
+  const [check, setCheck] = useState<TransferCheck | null>(null);
+  const [notice, setNotice] = useState("");
+  const checkRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (check) checkRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [check]);
 
   const itemOptions = useMemo(
     () => customerItemOptions(items, form?.customer_id ?? 0),
     [items, form?.customer_id],
   );
 
-  async function loadAll(search = query, status = statusFilter) {
+  async function loadAll(
+    search = query,
+    status = statusFilter,
+  ): Promise<{ items: Item[] } | null> {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -164,8 +197,10 @@ export default function OrdersPage() {
       setCustomers(customersData);
       setItems(itemsData);
       setError("");
+      return { items: itemsData };
     } catch (err) {
       setError(err instanceof Error ? err.message : "受注の読み込みに失敗しました。");
+      return null;
     } finally {
       setLoading(false);
     }
@@ -175,12 +210,80 @@ export default function OrdersPage() {
     const params = new URLSearchParams(window.location.search);
     const initialQuery = params.get("q") ?? "";
     const initialStatus = params.get("status") ?? "";
+    const quoteId = Number(params.get(FROM_QUOTE_PARAM));
     setQuery(initialQuery);
     setStatusFilter(initialStatus);
     setShowCompleted(initialStatus === "completed");
-    loadAll(initialQuery, initialStatus);
+    loadAll(initialQuery, initialStatus).then((loaded) => {
+      if (loaded && quoteId) openFromQuote(quoteId, loaded.items);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function clearFromQuote() {
+    setFromQuote(null);
+    // So reloading the page does not open the transfer again.
+    if (new URLSearchParams(window.location.search).has(FROM_QUOTE_PARAM)) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }
+
+  function closeModal() {
+    setModalOpen(false);
+    setCheck(null);
+    clearFromQuote();
+  }
+
+  // 転記: the new-order form filled in from the quote. Its 品名 is the customer's 品名 it matches
+  // (納品台帳 spelling), else left to be picked, as 受注残 needs the same spelling as the 納品台帳.
+  async function openFromQuote(quoteId: number, itemList: Item[]) {
+    try {
+      const quote = await apiFetch<Quote>(`/quotes/${quoteId}`);
+      if (quote.transfer) {
+        setError(`見積 ${quote.quote_no} はすでに転記されています（${transferLabel(quote)}）。`);
+        clearFromQuote();
+        return;
+      }
+      const matched = matchQuoteItem(customerItemOptions(itemList, quote.customer_id), quote);
+      const lines: OrderLineForm[] =
+        quote.lines.length > 0
+          ? quote.lines.map((line, index) => ({
+              item_id: null,
+              description: index === 0 ? matched ?? "" : line.description || line.item_name,
+              quantity: line.quantity || 1,
+              unit_price: linePiecePrice(line),
+              delivered_quantity: 0,
+            }))
+          : [
+              {
+                item_id: null,
+                description: matched ?? "",
+                quantity: quote.quantity || 1,
+                unit_price: quote.piece_price ?? quote.total_amount,
+                delivered_quantity: 0,
+              },
+            ];
+      setEditing(null);
+      setForm({
+        ...emptyForm(),
+        customer_id: quote.customer_id,
+        project_name: matched ?? "",
+        notes: `見積 ${quote.quote_no} から転記`,
+        lines,
+      });
+      setFromQuote(quote);
+      setFromQuoteMatched(matched !== null);
+      setFormError("");
+      setCheck(null);
+      setLinesLocked(false);
+      setShowLines(lines.length > 1);
+      setNewItemMode(false);
+      setModalOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "見積の読み込みに失敗しました。");
+      clearFromQuote();
+    }
+  }
 
   function openCreate() {
     if (customers.length === 0) {
@@ -190,6 +293,8 @@ export default function OrdersPage() {
     setEditing(null);
     setForm(emptyForm());
     setFormError("");
+    setCheck(null);
+    clearFromQuote();
     setLinesLocked(false);
     setShowLines(false);
     setNewItemMode(false);
@@ -223,6 +328,8 @@ export default function OrdersPage() {
       })),
     });
     setFormError("");
+    setCheck(null);
+    clearFromQuote();
     setShowLines(order.lines.length > 1);
     setNewItemMode(false);
     setModalOpen(true);
@@ -299,7 +406,8 @@ export default function OrdersPage() {
   function pickItem(value: string) {
     if (value === NEW_ITEM) {
       setNewItemMode(true);
-      changeProjectName("");
+      // A quote's 品名 not in the list is likely a first-time part: start from its name.
+      changeProjectName(fromQuote && !fromQuoteMatched ? quoteItemLabel(fromQuote) : "");
       return;
     }
     setNewItemMode(false);
@@ -434,7 +542,7 @@ export default function OrdersPage() {
       setNewItemMode(false);
       setForm((prev) => (prev ? { ...prev, project_name: projectName, lines } : prev));
     }
-    const payload = {
+    const payload: OrderPayload = {
       customer_id: Number(form.customer_id),
       project_name: projectName || null,
       order_date: form.order_date,
@@ -459,16 +567,84 @@ export default function OrdersPage() {
           }),
     };
 
+    if (!editing) {
+      setSaving(false);
+      await createOrder(payload, true, fromQuote);
+      return;
+    }
     try {
-      if (editing) {
-        await apiJson<Order>(`/orders/${editing.id}`, "PUT", payload);
-      } else {
-        await apiJson<Order>("/orders", "POST", payload);
-      }
+      await apiJson<Order>(`/orders/${editing.id}`, "PUT", payload);
       setModalOpen(false);
       await loadAll();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // A new 受注. First (checkFirst) it looks for what would make it a duplicate: for a transfer,
+  // orders of that customer and 品名 entered by hand; for one entered by hand, accepted quotes of
+  // that customer and 品名 not transferred yet. Either is asked about (TransferCheckPanel).
+  async function createOrder(
+    payload: OrderPayload,
+    checkFirst: boolean,
+    quote: Pick<Quote, "id" | "quote_no"> | null,
+  ) {
+    setSaving(true);
+    setFormError("");
+    try {
+      const itemName = (payload.project_name || payload.lines?.[0]?.description || "").trim();
+      if (checkFirst && itemName) {
+        const params = new URLSearchParams({
+          customer_id: String(payload.customer_id),
+          item_name: itemName,
+        });
+        if (quote) {
+          params.set("target", "order");
+          const rows = await apiFetch<TransferRow[]>(`/quotes/${quote.id}/existing-rows?${params}`);
+          if (rows.length > 0) {
+            setCheck({ mode: "rows", rows, payload });
+            return;
+          }
+        } else {
+          const quotes = await apiFetch<QuoteMatch[]>(`/quotes/open-for-transfer?${params}`);
+          if (quotes.length > 0) {
+            setCheck({ mode: "quotes", quotes, payload });
+            return;
+          }
+        }
+      }
+      const body = quote
+        ? { ...payload, quote_id: quote.id, notes: payload.notes || `見積 ${quote.quote_no} から転記` }
+        : payload;
+      const created = await apiJson<Order>("/orders", "POST", body);
+      setModalOpen(false);
+      setCheck(null);
+      clearFromQuote();
+      setNotice(quote ? `見積 ${quote.quote_no} を受注台帳に転記しました（${created.order_no}）。` : "");
+      await loadAll();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // The quote is the order already entered by hand: tie them instead of adding another.
+  async function linkQuote(row: TransferRow) {
+    if (!fromQuote) return;
+    setSaving(true);
+    setFormError("");
+    try {
+      await apiJson<Quote>(`/quotes/${fromQuote.id}/link`, "POST", { target: "order", id: row.id });
+      setNotice(`見積 ${fromQuote.quote_no} を受注 ${row.label.split(" ")[0]} に紐づけました。`);
+      setModalOpen(false);
+      setCheck(null);
+      clearFromQuote();
+      await loadAll();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "紐づけに失敗しました。");
     } finally {
       setSaving(false);
     }
@@ -554,6 +730,7 @@ export default function OrdersPage() {
       </div>
 
       {error ? <div className="alert alert-error">{error}</div> : null}
+      {notice ? <div className="alert alert-info">{notice}</div> : null}
 
       <div className="card">
         <div className="card-body">
@@ -775,14 +952,19 @@ export default function OrdersPage() {
 
       <Modal
         open={modalOpen}
-        title={editing ? "受注を編集" : "受注を追加"}
-        onClose={() => setModalOpen(false)}
+        title={editing ? "受注を編集" : fromQuote ? "見積から受注台帳へ転記" : "受注を追加"}
+        onClose={closeModal}
         footer={
           <>
-            <button className="btn btn-secondary" type="button" onClick={() => setModalOpen(false)}>
+            <button className="btn btn-secondary" type="button" onClick={closeModal}>
               キャンセル
             </button>
-            <button className="btn btn-primary" type="submit" form="order-form" disabled={saving}>
+            <button
+              className="btn btn-primary"
+              type="submit"
+              form="order-form"
+              disabled={saving || check !== null}
+            >
               {saving ? "保存中..." : "保存する"}
             </button>
           </>
@@ -791,6 +973,45 @@ export default function OrdersPage() {
         {form ? (
           <form id="order-form" onSubmit={save}>
             {formError ? <div className="alert alert-error">{formError}</div> : null}
+            {check ? (
+              <div ref={checkRef}>
+                {check.mode === "rows" ? (
+                  <TransferCheckPanel
+                    mode="rows"
+                    ledger="受注台帳"
+                    quoteNo={fromQuote?.quote_no ?? ""}
+                    rows={check.rows}
+                    busy={saving}
+                    onLink={linkQuote}
+                    onCreate={() => createOrder(check.payload, false, fromQuote)}
+                    onBack={() => setCheck(null)}
+                  />
+                ) : (
+                  <TransferCheckPanel
+                    mode="quotes"
+                    ledger="受注台帳"
+                    quotes={check.quotes}
+                    busy={saving}
+                    onTransfer={(quote) => createOrder(check.payload, false, quote)}
+                    onSkip={() => createOrder(check.payload, false, null)}
+                    onBack={() => setCheck(null)}
+                  />
+                )}
+              </div>
+            ) : null}
+            {fromQuote ? (
+              <div className="alert alert-info">
+                <div>
+                  見積 <span className="mono">{fromQuote.quote_no}</span>（{formatDate(fromQuote.quote_date)}・
+                  {quoteItemLabel(fromQuote)}）から転記しています。品名・数量・単価・納期を確認して保存してください。
+                </div>
+                {!fromQuoteMatched ? (
+                  <div style={{ marginTop: 4 }}>
+                    見積の品名「{quoteItemLabel(fromQuote)}」は品名一覧にありません。一覧から選ぶか、「＋新しい品名を登録（初品）」で登録してください。
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {editing ? (
               // What the 詳細 window showed, now that a click opens this screen.
               <div className="order-edit-summary">
@@ -800,6 +1021,11 @@ export default function OrdersPage() {
                   <span>
                     残数量 <strong>{editing.remaining_quantity.toLocaleString("ja-JP")}</strong>
                   </span>
+                  {editing.quote_no ? (
+                    <span>
+                      見積 <span className="mono">{editing.quote_no}</span> から転記
+                    </span>
+                  ) : null}
                 </div>
                 <div className="order-edit-summary-actions">
                   {editing.remaining_quantity > 0 && editing.status !== "completed" ? (

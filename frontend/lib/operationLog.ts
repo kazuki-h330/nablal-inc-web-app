@@ -5,6 +5,8 @@ export const ACTION_LABELS: Record<string, string> = {
   update_quote: "見積更新",
   delete_quote: "見積削除",
   convert_quote_to_order: "見積→受注転記",
+  link_quote: "見積を既存の行に紐づけ",
+  undo_quote_transfer: "見積の転記取消",
   create_order: "受注作成",
   update_order: "受注更新",
   delete_order: "受注削除",

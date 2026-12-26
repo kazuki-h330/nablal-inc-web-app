@@ -259,6 +259,8 @@ class OrderCreate(BaseModel):
     monthly_amount: int | None = None
     month_count: int | None = None
     fiscal_year: int | None = None
+    # Set when the order is transferred (転記) from a quote (quote_transfer.py).
+    quote_id: int | None = None
     lines: list[OrderLineCreate] = Field(min_length=1)
 
 
@@ -297,6 +299,8 @@ class OrderRead(BaseModel):
     month_count: int | None
     fiscal_year: int | None
     created_at: datetime
+    quote_id: int | None = None
+    quote_no: str | None = None
     lines: list[OrderLineRead]
 
     model_config = ConfigDict(from_attributes=True)
@@ -395,6 +399,53 @@ class QuoteUpdate(BaseModel):
     initial_after: int | None = None
     final_amount: int | None = None
     lines: list[QuoteLineCreate] | None = None
+    # 「転記しない」 chosen (True), or that choice withdrawn (False).
+    transfer_declined: bool | None = None
+
+
+class QuoteTransferRead(BaseModel):
+    """The 受注台帳 or 納品台帳 row a quote was transferred (転記) to."""
+
+    kind: Literal["order", "sales"]
+    id: int
+    label: str
+    # True when the quote was tied to a row entered by hand instead of transferred.
+    linked: bool = False
+
+
+class QuoteMatchRead(BaseModel):
+    """An accepted quote not transferred yet, offered when a 受注 or 納品 is entered by hand."""
+
+    id: int
+    quote_no: str
+    quote_date: date
+    project_name: str | None
+    judgment: str | None
+    quantity: int | None
+    total_amount: int
+    piece_price: int | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TransferRowRead(BaseModel):
+    """A row entered by hand that a quote being transferred may be the same as."""
+
+    kind: Literal["order", "sales"]
+    id: int
+    label: str
+    day: date | None
+    quantity: int
+    amount: int
+
+
+class QuoteLinkRequest(BaseModel):
+    target: Literal["order", "sales"]
+    id: int
+
+
+class TransferUndoRead(BaseModel):
+    message: str
 
 
 class QuoteListRead(BaseModel):
@@ -431,6 +482,8 @@ class QuoteListRead(BaseModel):
     base_charge: int | None = None
     final_amount: int = 0
     created_at: datetime
+    transfer: QuoteTransferRead | None = None
+    transfer_declined: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -814,6 +867,8 @@ class SalesRecordCreate(BaseModel):
     process_type: str | None = "加工"
     customer_order_no: str | None = None
     notes: str | None = None
+    # Set when the row is transferred (転記) from a quote (quote_transfer.py).
+    quote_id: int | None = None
 
 
 class SalesRecordUpdate(BaseModel):
@@ -857,6 +912,7 @@ class SalesRecordRead(BaseModel):
     delivery_line_id: int | None = None
     invoice_id: int | None = None
     is_invoiced: bool = False
+    quote_id: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

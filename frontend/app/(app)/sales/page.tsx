@@ -6,7 +6,8 @@ import Pagination from "@/components/Pagination";
 import QuickSalesModal from "@/components/QuickSalesModal";
 import { apiFetch } from "@/lib/api";
 import { formatDate, yen } from "@/lib/format";
-import type { Customer, Item, SalesPage, SalesRecord } from "@/lib/types";
+import { FROM_QUOTE_PARAM, transferLabel } from "@/lib/quoteTransfer";
+import type { Customer, Item, Quote, SalesPage, SalesRecord } from "@/lib/types";
 
 const PAGE_SIZE = 30;
 
@@ -43,6 +44,9 @@ export default function SalesDataPage() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<SalesRecord | null>(null);
   const [copyingRecord, setCopyingRecord] = useState<SalesRecord | null>(null);
+  // A quote being transferred (転記) here: /sales?from_quote=ID, from the 見積 screen.
+  const [fromQuote, setFromQuote] = useState<Quote | null>(null);
+  const [notice, setNotice] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -92,9 +96,38 @@ export default function SalesDataPage() {
       setQuery(initialQuery);
       setAppliedQuery(initialQuery);
     }
-    apiFetch<Customer[]>("/customers").then(setCustomers).catch(() => setCustomers([]));
-    apiFetch<Item[]>("/items").then(setItems).catch(() => setItems([]));
+    const quoteId = Number(new URLSearchParams(window.location.search).get(FROM_QUOTE_PARAM));
+    Promise.all([
+      apiFetch<Customer[]>("/customers").catch(() => [] as Customer[]),
+      apiFetch<Item[]>("/items").catch(() => [] as Item[]),
+    ]).then(async ([customerList, itemList]) => {
+      setCustomers(customerList);
+      setItems(itemList);
+      if (!quoteId) return;
+      // The form matches the quote's 品名 against the customer's 品名, so open it once both are in.
+      try {
+        const quote = await apiFetch<Quote>(`/quotes/${quoteId}`);
+        if (quote.transfer) {
+          setError(`見積 ${quote.quote_no} はすでに転記されています（${transferLabel(quote)}）。`);
+          clearFromQuote();
+          return;
+        }
+        setFromQuote(quote);
+        setQuickOpen(true);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "見積の読み込みに失敗しました。");
+        clearFromQuote();
+      }
+    });
   }, []);
+
+  function clearFromQuote() {
+    setFromQuote(null);
+    // So reloading the page does not open the transfer again.
+    if (new URLSearchParams(window.location.search).has(FROM_QUOTE_PARAM)) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -197,6 +230,7 @@ export default function SalesDataPage() {
       </div>
 
       {error ? <div className="alert alert-error">{error}</div> : null}
+      {notice ? <div className="alert alert-info">{notice}</div> : null}
 
       <div className="card">
         <div className="card-body">
@@ -461,15 +495,19 @@ export default function SalesDataPage() {
         items={items}
         record={editingRecord}
         copyFrom={copyingRecord}
+        fromQuote={fromQuote}
         onClose={() => {
           setQuickOpen(false);
           setEditingRecord(null);
           setCopyingRecord(null);
+          clearFromQuote();
         }}
-        onSaved={() => {
+        onSaved={(message) => {
           setQuickOpen(false);
           setEditingRecord(null);
           setCopyingRecord(null);
+          clearFromQuote();
+          setNotice(message ?? "");
           setPage(1);
           setReloadToken((value) => value + 1);
         }}

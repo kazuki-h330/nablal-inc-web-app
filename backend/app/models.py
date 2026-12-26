@@ -2,9 +2,11 @@ from datetime import date, datetime, timezone
 import json
 
 from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, object_session, relationship
 
 from .database import Base
+
+_UNSET = object()
 
 
 def utcnow() -> datetime:
@@ -155,6 +157,11 @@ class Order(Base):
     def remaining_quantity(self) -> int:
         return sum(max(0, line.quantity - line.delivered_quantity) for line in self.lines)
 
+    @property
+    def quote_no(self) -> str | None:
+        """The 見積番号 this order was transferred (転記) from."""
+        return self.quote.quote_no if self.quote else None
+
 
 class OrderLine(Base):
     __tablename__ = "order_lines"
@@ -230,6 +237,12 @@ class Quote(Base):
     initial_adjustment: Mapped[int] = mapped_column(Integer, default=0)
     initial_after: Mapped[int] = mapped_column(Integer, default=0)
     final_amount: Mapped[int] = mapped_column(Integer, default=0)
+    # Set when 「転記しない」 is chosen for an accepted quote, so entering the 受注 or 納品 by hand
+    # does not ask about it again (quote_transfer.py).
+    transfer_declined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set when the quote was tied to a 受注 or 納品台帳 row entered by hand rather than transferred,
+    # so undoing it only unties that row.
+    transfer_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
     customer: Mapped[Customer] = relationship(back_populates="quotes")
@@ -245,6 +258,34 @@ class Quote(Base):
     @property
     def line_count(self) -> int:
         return len(self.lines)
+
+    @property
+    def transfer_declined(self) -> bool:
+        return self.transfer_declined_at is not None
+
+    @property
+    def transfer(self) -> dict | None:
+        """The 受注台帳 or 納品台帳 row this quote was transferred (転記) to, if any.
+
+        A list sets `_sales_transfer` for every quote in one query (routers/quotes.py); a single
+        quote looks its row up here.
+        """
+        linked = self.transfer_linked_at is not None
+        if self.order is not None:
+            return {"kind": "order", "id": self.order.id, "label": self.order.order_no, "linked": linked}
+        record = self.__dict__.get("_sales_transfer", _UNSET)
+        if record is _UNSET:
+            session = object_session(self)
+            record = (
+                session.query(SalesRecord).filter(SalesRecord.quote_id == self.id).first()
+                if session is not None and self.id is not None
+                else None
+            )
+        if record is None:
+            return None
+        day = record.completion_date.isoformat() if record.completion_date else record.sales_month or ""
+        label = f"{day} {record.item_name or ''}".strip()
+        return {"kind": "sales", "id": record.id, "label": label, "linked": linked}
 
     @property
     def piece_price(self) -> int | None:
@@ -576,6 +617,10 @@ class SalesRecord(Base):
     closing_day: Mapped[str | None] = mapped_column(String(20), nullable=True)
     delivery_line_id: Mapped[int | None] = mapped_column(
         Integer, nullable=True, unique=True, index=True
+    )
+    # The quote this row was transferred (転記) from; one row per quote (quote_transfer.py).
+    quote_id: Mapped[int | None] = mapped_column(
+        ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     @property

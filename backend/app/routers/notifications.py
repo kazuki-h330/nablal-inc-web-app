@@ -55,6 +55,8 @@ ACTIVITY_ACTIONS = (
     "update_quote",
     "delete_quote",
     "convert_quote_to_order",
+    "link_quote",
+    "undo_quote_transfer",
     "create_order",
     "update_order",
     "delete_order",

@@ -6,6 +6,7 @@ import Modal from "@/components/Modal";
 import { apiJson } from "@/lib/api";
 import { formatDate, today, yen } from "@/lib/format";
 import { matchOption, withCurrentOption } from "@/lib/quoteOptions";
+import { JUDGMENT_OPTIONS, JUDGMENT_STATUS } from "@/lib/quoteTransfer";
 import type { Customer, Quote } from "@/lib/types";
 
 type Option = { value: string; add: number };
@@ -271,6 +272,7 @@ export default function QuoteCalculator({
   quote = null,
   copyFrom = null,
   draft = null,
+  actions = null,
   onClose,
   onSaved,
 }: {
@@ -280,6 +282,8 @@ export default function QuoteCalculator({
   /** A past quote to start a new one from (複製). Only used when `quote` is null. */
   copyFrom?: Quote | null;
   draft?: QuoteDraft | null;
+  /** Shown above the form when editing: 見積PDF, 複製, 削除 and the 転記 (見積 page). */
+  actions?: React.ReactNode;
   onClose: () => void;
   onSaved: (saved: Quote) => void;
 }) {
@@ -301,6 +305,8 @@ export default function QuoteCalculator({
   const [pValue, setPValue] = useState(1);
   const [contactPerson, setContactPerson] = useState("");
   const [orderSource, setOrderSource] = useState("");
+  // 判定 (受注/特急受注 asks where to transfer the quote, on the 見積 page).
+  const [judgment, setJudgment] = useState("");
   const [outsourcingRate, setOutsourcingRate] = useState(0);
   const [notes, setNotes] = useState("");
   const [rows, setRows] = useState<ProcessRow[]>([
@@ -387,6 +393,8 @@ export default function QuoteCalculator({
       setPValue(savedP);
       setContactPerson(source.contact_person || "");
       setOrderSource(source.order_source || "");
+      // A copy starts undecided, like a new quote.
+      setJudgment(quote ? source.judgment || "" : "");
       setOutsourcingRate(source.outsourcing_rate ?? 0);
       // Imported quotes keep the 元 column ("L加工") as notes; don't carry that into a copy.
       setNotes(!quote && source.notes === source.origin ? "" : source.notes || "");
@@ -433,6 +441,7 @@ export default function QuoteCalculator({
     setPValue(1);
     setContactPerson("");
     setOrderSource("");
+    setJudgment("");
     setOutsourcingRate(0);
     setNotes("");
     setRows([newRow(1, 1, 1), newRow(2, 2, 1), newRow(3, 3, 1)]);
@@ -656,8 +665,13 @@ export default function QuoteCalculator({
         customer_id: customer.id,
         project_name: projectName.trim(),
         quote_date: quoteDate,
-        status: quote?.status || "draft",
-        judgment: quote?.judgment || undefined,
+        // 判定 decides the status; with none, a 下書き/提出済み quote keeps its status.
+        status: judgment
+          ? JUDGMENT_STATUS[judgment] ?? "draft"
+          : quote && (quote.status === "draft" || quote.status === "sent")
+            ? quote.status
+            : "draft",
+        judgment: judgment || null,
         origin: "L加工",
         contact_person: contactPerson.trim() || null,
         order_source: orderSource.trim() || null,
@@ -725,7 +739,7 @@ export default function QuoteCalculator({
     <Modal
       open={open}
       extraWide
-      title={copying ? "見積を複製（L加工）" : "見積条件（L加工）"}
+      title={copying ? "見積を複製（L加工）" : quote ? "見積条件（L加工）" : "新しい見積（L加工）"}
       onClose={onClose}
       footer={
         <>
@@ -739,6 +753,7 @@ export default function QuoteCalculator({
       }
     >
       <form id="quote-calculator-form" onSubmit={save} noValidate>
+        {quote ? actions : null}
         {error ? <div className="alert alert-error">{error}</div> : null}
         {copying ? (
           <div className="alert alert-info">
@@ -852,6 +867,25 @@ export default function QuoteCalculator({
                 value={orderSource}
                 onChange={(event) => setOrderSource(event.target.value)}
               />
+            </div>
+            <div className="field">
+              <label htmlFor="calc-judgment">判定</label>
+              <select
+                id="calc-judgment"
+                value={judgment}
+                onChange={(event) => setJudgment(event.target.value)}
+              >
+                <option value="">未判定</option>
+                {/* An imported quote may hold a 判定 outside the list: keep it selectable. */}
+                {(judgment && !JUDGMENT_OPTIONS.includes(judgment)
+                  ? [...JUDGMENT_OPTIONS, judgment]
+                  : JUDGMENT_OPTIONS
+                ).map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="field">
               <label htmlFor="calc-material">材質</label>
