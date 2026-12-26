@@ -13,7 +13,7 @@ import {
   today,
   shortCustomerName,
 } from "@/lib/format";
-import { customerItemOptions } from "@/lib/itemOptions";
+import { customerItemOptions, stepGroupFor } from "@/lib/itemOptions";
 import { matchQuoteItem, quoteItemLabel } from "@/lib/quoteTransfer";
 import type { Customer, Item, Quote, QuoteMatch, SalesRecord, TransferRow } from "@/lib/types";
 
@@ -161,6 +161,9 @@ export default function QuickSalesModal({
   }
 
   const itemOptions = useMemo(() => customerItemOptions(items, customerId), [items, customerId]);
+  // A new 「…_L3」 whose L1/L2 are in 品名マスタ: it will be added to that entry.
+  const newItemGroup =
+    newItemMode && itemName.trim() ? stepGroupFor(items, customerId, itemName.trim()) : null;
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -178,13 +181,15 @@ export default function QuickSalesModal({
     try {
       let finalItemName = itemName.trim();
       if (newItemMode) {
-        const created = await apiJson<Item>("/items", "POST", {
+        // group_steps: a 「…_L3」 joins the entry that has its L1/L2. The row keeps the typed
+        // spelling either way (the entry's own name can differ from it).
+        await apiJson<Item>("/items", "POST", {
           customer_id: customer.id,
           name: finalItemName,
           unit,
           unit_price: Number(unitPrice),
+          group_steps: true,
         });
-        finalItemName = created.name;
         // Now in 品名マスタ: if saving the row fails below, a retry does not add it again.
         setNewItemMode(false);
         setItemName(finalItemName);
@@ -442,7 +447,11 @@ export default function QuickSalesModal({
             <span className="hint">
               {customerId === 0
                 ? "先に顧客を選択してください。"
-                : "選択した顧客の品名・案件名を五十音順で表示しています。"}
+                : newItemMode
+                  ? newItemGroup
+                    ? `保存すると品名マスタの「${newItemGroup.name}」の工程として登録されます。`
+                    : "保存すると品名マスタにも登録され、受注台帳でも選べるようになります。"
+                  : "選択した顧客の品名・案件名を五十音順で表示しています。"}
             </span>
           </div>
           <div className="field">

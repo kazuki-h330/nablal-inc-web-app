@@ -119,6 +119,16 @@ class Item(Base):
         # Filled by item_steps.attach_steps; empty for an entry with a single spelling.
         return self.__dict__.get("_steps", [])
 
+    @property
+    def grouped(self) -> bool:
+        # Set when a new 「…_L3」 was added to this existing entry instead of a new one.
+        return self.__dict__.get("_grouped", False)
+
+    @property
+    def renamed(self) -> list[dict]:
+        # Set by a save that renamed spellings: [{old, new, sales, orders}].
+        return self.__dict__.get("_renamed", [])
+
 
 class Order(Base):
     __tablename__ = "orders"

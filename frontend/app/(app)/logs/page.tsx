@@ -39,6 +39,7 @@ const ACTION_CATEGORIES: { label: string; actions: string[] }[] = [
   { label: "AI見積", actions: ["ai_analyze", "ai_estimate"] },
   { label: "ログイン", actions: ["login", "login_failed", "login_locked", "enable_2fa"] },
   { label: "ユーザー管理", actions: ["create_user", "update_user", "reset_password", "change_password", "update_avatar", "reset_2fa", "unlock_user"] },
+  { label: "品名マスタ", actions: ["rename_item_spelling"] },
   { label: "その他", actions: ["data_import"] },
 ];
 

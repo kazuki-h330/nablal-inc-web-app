@@ -4,6 +4,46 @@ import type { Item } from "./types";
 /** unitPrice: the 単価 of this very spelling (an L2 step can cost less than its L1). */
 export type ItemOption = { name: string; item: Item; unitPrice: number };
 
+/** 「近鉄_H2N2978」 for 「近鉄_H2N2978_L3」 (as the server's item_steps.step_base). */
+export function stepBase(name: string): string | null {
+  const match = name.normalize("NFKC").trim().match(/^(.*?\S)[\s_]+L(\d+)$/i);
+  return match ? match[1] : null;
+}
+
+function groupKey(value: string): string {
+  return value.normalize("NFKC").replace(/[\s_]/g, "").toLowerCase();
+}
+
+/**
+ * The entry a new 「…_L3」 will be added to (the server decides; this is for the hint): one named
+ * 「…」 or holding other 工程 of 「…」, preferring one that already has 工程, then the most used.
+ */
+export function stepGroupFor(items: Item[], customerId: number, name: string): Item | null {
+  const base = stepBase(name);
+  if (!customerId || !base) return null;
+  const key = groupKey(base);
+  const spellings = (item: Item) =>
+    (item.display_name || "").split("|").map((part) => part.trim()).filter(Boolean);
+  const candidates = items.filter((item) => {
+    if (item.customer_id !== customerId) return false;
+    const names = spellings(item).length ? spellings(item) : [item.name];
+    return (
+      groupKey(item.name) === key ||
+      names.some((spelling) => {
+        const other = stepBase(spelling);
+        return other !== null && groupKey(other) === key;
+      })
+    );
+  });
+  candidates.sort(
+    (a, b) =>
+      Number(spellings(b).length >= 2) - Number(spellings(a).length >= 2) ||
+      (b.order_count ?? 0) - (a.order_count ?? 0) ||
+      a.id - b.id,
+  );
+  return candidates[0] ?? null;
+}
+
 /** The 単価 of one spelling of an item: its 工程 price if it has one, else 標準単価. */
 export function spellingPrice(item: Item, name: string): number {
   return item.steps?.find((step) => step.name === name)?.unit_price ?? item.unit_price;

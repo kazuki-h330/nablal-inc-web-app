@@ -3,11 +3,14 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 
 import Modal from "@/components/Modal";
+import QuoteItemField from "@/components/QuoteItemField";
 import { apiJson } from "@/lib/api";
 import { formatDate, today, yen } from "@/lib/format";
 import { matchOption, withCurrentOption } from "@/lib/quoteOptions";
-import { JUDGMENT_OPTIONS, JUDGMENT_STATUS } from "@/lib/quoteTransfer";
-import type { Customer, Quote } from "@/lib/types";
+import { customerItemOptions, stepGroupFor } from "@/lib/itemOptions";
+import { JUDGMENT_OPTIONS, JUDGMENT_STATUS, nameKey } from "@/lib/quoteTransfer";
+import type { Customer, Item, Quote } from "@/lib/types";
+import { useItemList } from "@/lib/useItems";
 
 type Option = { value: string; add: number };
 
@@ -285,7 +288,8 @@ export default function QuoteCalculator({
   /** Shown above the form when editing: 見積PDF, 複製, 削除 and the 転記 (見積 page). */
   actions?: React.ReactNode;
   onClose: () => void;
-  onSaved: (saved: Quote) => void;
+  /** message: what else the save did (a 品名 added to 品名マスタ), for the page notice. */
+  onSaved: (saved: Quote, message?: string) => void;
 }) {
   const [customerId, setCustomerId] = useState(0);
   const [projectName, setProjectName] = useState("");
@@ -318,9 +322,18 @@ export default function QuoteCalculator({
   const [initialItems, setInitialItems] = useState<InitialItem[]>(defaultInitialItems());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // 案件名（品名）: the customer's 品名マスタ spellings, and adding a new one on save.
+  const [registerItem, setRegisterItem] = useState(false);
+  const { items, reload: reloadItems } = useItemList(open);
+  const itemOptions = useMemo(() => customerItemOptions(items, customerId), [items, customerId]);
+  const matchedItem =
+    itemOptions.find((option) => nameKey(option.name) === nameKey(projectName)) ?? null;
+  const itemGroup =
+    !matchedItem && projectName.trim() ? stepGroupFor(items, customerId, projectName.trim()) : null;
 
   useEffect(() => {
     if (!open) return;
+    setRegisterItem(false);
     // Editing loads `quote`; copying loads `copyFrom` the same way but saves as a new quote.
     const source = quote ?? copyFrom;
     if (source) {
@@ -661,9 +674,29 @@ export default function QuoteCalculator({
     setSaving(true);
     setError("");
     try {
+      // The 品名マスタ spelling when it is one. A new name goes into 品名マスタ first (if asked),
+      // so a retry after a failed save below finds it there and does not add it twice.
+      const name = matchedItem ? matchedItem.name : projectName.trim();
+      let itemId: number | null = matchedItem?.item.id ?? null;
+      let itemMessage: string | undefined;
+      if (!matchedItem && registerItem) {
+        const created = await apiJson<Item>("/items", "POST", {
+          customer_id: customer.id,
+          name,
+          unit: quoteUnit,
+          unit_price: quoteUnitPrice,
+          group_steps: true,
+        });
+        itemId = created.id;
+        itemMessage = created.grouped
+          ? `「${name}」を品名マスタの「${created.name}」の工程として登録しました。`
+          : `「${name}」を品名マスタに登録しました。`;
+        setRegisterItem(false);
+        await reloadItems();
+      }
       const payload = {
         customer_id: customer.id,
-        project_name: projectName.trim(),
+        project_name: name,
         quote_date: quoteDate,
         // 判定 decides the status; with none, a 下書き/提出済み quote keeps its status.
         status: judgment
@@ -717,8 +750,8 @@ export default function QuoteCalculator({
         final_amount: Math.round(finalAmount),
         lines: [
           {
-            item_id: null,
-            description: projectName.trim(),
+            item_id: itemId,
+            description: name,
             quantity: orderQuantity,
             unit_price: quoteUnitPrice,
           },
@@ -727,7 +760,7 @@ export default function QuoteCalculator({
       const saved = quote
         ? await apiJson<Quote>(`/quotes/${quote.id}`, "PUT", payload)
         : await apiJson<Quote>("/quotes", "POST", payload);
-      onSaved(saved);
+      onSaved(saved, itemMessage);
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存に失敗しました。");
     } finally {
@@ -833,16 +866,20 @@ export default function QuoteCalculator({
                 ))}
               </select>
             </div>
-            <div className="field full">
-              <label htmlFor="calc-project">案件名 *</label>
-              <input
-                id="calc-project"
-                value={projectName}
-                onChange={(event) => setProjectName(event.target.value)}
-                placeholder="例：近鉄_H2N2978_L1"
-                required
-              />
-            </div>
+            <QuoteItemField
+              id="calc-project"
+              className="field full"
+              label="案件名（品名） *"
+              placeholder="例：近鉄_H2N2978_L1"
+              value={projectName}
+              onChange={setProjectName}
+              customerId={customerId}
+              options={itemOptions}
+              matched={matchedItem}
+              group={itemGroup}
+              register={registerItem}
+              onRegisterChange={setRegisterItem}
+            />
             <div className="field">
               <label htmlFor="calc-date">見積日</label>
               <input

@@ -9,7 +9,7 @@ import { OrderStatusBadge } from "@/components/StatusBadge";
 import TransferCheckPanel from "@/components/TransferCheckPanel";
 import { apiFetch, apiJson } from "@/lib/api";
 import { formatDate, linePiecePrice, today, yen } from "@/lib/format";
-import { customerItemOptions } from "@/lib/itemOptions";
+import { customerItemOptions, stepGroupFor } from "@/lib/itemOptions";
 import {
   FROM_QUOTE_PARAM,
   matchQuoteItem,
@@ -177,6 +177,11 @@ export default function OrdersPage() {
     () => customerItemOptions(items, form?.customer_id ?? 0),
     [items, form?.customer_id],
   );
+  // A new 「…_L3」 whose L1/L2 are in 品名マスタ: it will be added to that entry.
+  const newItemGroup =
+    newItemMode && form?.project_name.trim()
+      ? stepGroupFor(items, Number(form.customer_id), form.project_name.trim())
+      : null;
 
   async function loadAll(
     search = query,
@@ -523,12 +528,18 @@ export default function OrdersPage() {
       // One already in the list is used as it is, not added twice.
       if (!itemOptions.some((option) => option.name === typedName)) {
         try {
+          // group_steps: a 「…_L3」 joins the entry that has its L1/L2 (comes back as that entry).
           const created = await apiJson<Item>("/items", "POST", {
             customer_id: Number(form.customer_id),
             name: typedName,
             unit_price: formUnitPrice,
+            group_steps: true,
           });
-          setItems((prev) => [...prev, created]);
+          setItems((prev) =>
+            prev.some((item) => item.id === created.id)
+              ? prev.map((item) => (item.id === created.id ? created : item))
+              : [...prev, created],
+          );
         } catch (err) {
           setFormError(err instanceof Error ? err.message : "品名の登録に失敗しました。");
           setSaving(false);
@@ -1133,7 +1144,9 @@ export default function OrdersPage() {
                   {!form.customer_id
                     ? "先に顧客を選択してください。"
                     : newItemMode
-                      ? "保存すると品名マスタにも登録され、納品台帳でも選べるようになります。"
+                      ? newItemGroup
+                        ? `保存すると品名マスタの「${newItemGroup.name}」の工程として登録され、納品台帳でも選べるようになります。`
+                        : "保存すると品名マスタにも登録され、納品台帳でも選べるようになります。"
                       : "選択した顧客の品名を、アルファベット・五十音順で表示しています。"}
                 </span>
               </div>

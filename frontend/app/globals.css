@@ -4960,7 +4960,8 @@ td.cell-wrap {
   font-weight: 600;
 }
 
-.item-step-prices {
+/* 品名マスタ edit: the entry's spellings (受注台帳・納品台帳の品名), each with its 単価. */
+.item-spellings {
   display: grid;
   gap: 10px;
   padding: 12px;
@@ -4969,31 +4970,85 @@ td.cell-wrap {
   background: #fafafa;
 }
 
-.item-step-price {
+.item-spelling {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 160px;
+  grid-template-columns: minmax(0, 1fr) 130px auto;
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 8px;
 }
 
-.field .item-step-price label {
-  color: var(--text);
+.item-spelling.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.item-spelling-notes {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.item-spelling-notes:empty {
+  display: none;
+}
+
+.item-spelling-notes .changed {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.item-spelling-notes .warn {
+  color: var(--warning);
+}
+
+.item-rename-box {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid #f0d9a8;
+  border-radius: 9px;
+  background: #fffaf0;
+}
+
+.item-rename-box ul {
+  margin: 0;
+  padding-left: 18px;
   font-size: 13px;
-  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
-.item-step-price .hint {
-  grid-column: 2;
+/* A checkbox line inside a .field (whose label/input rules are for text boxes). */
+.field .check-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field .check-line input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  accent-color: var(--primary);
 }
 
 @media (max-width: 640px) {
-  .item-step-price {
-    grid-template-columns: minmax(0, 1fr);
+  .item-spelling {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .item-step-price .hint {
+  .item-spelling .item-spelling-price {
     grid-column: 1;
+  }
+
+  .item-spelling.single {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

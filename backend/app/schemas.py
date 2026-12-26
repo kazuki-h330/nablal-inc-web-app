@@ -191,6 +191,14 @@ class ItemCreate(ItemBase):
     code: str | None = Field(default=None, max_length=50)
     # 単価 per 工程 spelling, for an entry whose display_name holds several (…_L1|…_L2).
     step_prices: dict[str, int] | None = None
+    # From a ledger or quote form: a 「…_L3」 joins the entry that has its L1/L2, and a
+    # spelling the customer already has is not added twice.
+    group_steps: bool = False
+
+
+class ItemRename(BaseModel):
+    old: str = Field(min_length=1, max_length=500)
+    new: str = Field(min_length=1, max_length=500)
 
 
 class ItemUpdate(BaseModel):
@@ -218,6 +226,22 @@ class ItemUpdate(BaseModel):
     material_form: str | None = None
     remarks: str | None = None
     step_prices: dict[str, int] | None = None
+    # Spellings renamed in this save; rename_rows also renames the customer's 受注台帳・納品台帳 rows.
+    renames: list[ItemRename] | None = None
+    rename_rows: bool = False
+
+
+class ItemRenameResult(BaseModel):
+    old: str
+    new: str
+    sales: int
+    orders: int
+
+
+class ItemSpellingUsage(BaseModel):
+    name: str
+    sales: int
+    orders: int
 
 
 class ItemStepRead(BaseModel):
@@ -234,6 +258,8 @@ class ItemRead(ItemBase):
     customer_name: str
     created_at: datetime
     steps: list[ItemStepRead] = []
+    grouped: bool = False
+    renamed: list[ItemRenameResult] = []
 
     model_config = ConfigDict(from_attributes=True)
 

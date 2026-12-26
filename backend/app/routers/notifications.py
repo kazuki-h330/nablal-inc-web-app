@@ -68,6 +68,7 @@ ACTIVITY_ACTIONS = (
     "create_sales",
     "update_sales",
     "delete_sales",
+    "rename_item_spelling",
     "data_import",
 )
 

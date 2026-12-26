@@ -278,6 +278,12 @@ export default function QuotesPage() {
     loadAll();
   }
 
+  // A 品名 added to 品名マスタ by the save: after the 複製 notice when it was a copy.
+  function addNotice(message: string | undefined, copied: boolean) {
+    if (!message) return;
+    setNotice((prev) => (copied && prev ? `${prev} ${message}` : message));
+  }
+
   // Called with the quote as it was before saving (null for a new one) and as saved:
   // 受注/特急受注 asks where to transfer it; a 判定 changed back asks about undoing the transfer.
   function afterQuoteSaved(before: Pick<Quote, "judgment"> | null, saved: Quote) {
@@ -1465,12 +1471,13 @@ export default function QuotesPage() {
           setCalcEditQuote(null);
           setCalcCopyQuote(null);
         }}
-        onSaved={(saved) => {
+        onSaved={(saved, message) => {
           setCalcOpen(false);
           setCalcEditQuote(null);
           setCalcCopyQuote(null);
           copySaved(calcCopyQuote, saved);
           afterQuoteSaved(calcEditQuote, saved);
+          addNotice(message, calcCopyQuote !== null);
         }}
       />
 
@@ -1488,12 +1495,13 @@ export default function QuotesPage() {
           setCalc3DEditQuote(null);
           setCalc3DCopyQuote(null);
         }}
-        onSaved={(saved) => {
+        onSaved={(saved, message) => {
           setCalc3DOpen(false);
           setCalc3DEditQuote(null);
           setCalc3DCopyQuote(null);
           copySaved(calc3DCopyQuote, saved);
           afterQuoteSaved(calc3DEditQuote, saved);
+          addNotice(message, calc3DCopyQuote !== null);
         }}
       />
 

@@ -1,13 +1,14 @@
 ﻿"use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import Modal from "@/components/Modal";
 import CustomerItemTable from "@/components/CustomerItemTable";
 import Pagination from "@/components/Pagination";
 import { apiFetch, apiJson } from "@/lib/api";
 import { compareItemNames, formatDate, yen } from "@/lib/format";
-import type { Customer, Item, ItemStep } from "@/lib/types";
+import { spellingPrice } from "@/lib/itemOptions";
+import type { Customer, Item, ItemSpellingUsage, ItemStep } from "@/lib/types";
 
 type ItemForm = {
   code: string;
@@ -26,8 +27,18 @@ type ItemForm = {
   tooth_hardening: string;
   material_form: string;
   remarks: string;
-  /** 単価 per 工程 spelling (…_L1 / …_L2), for an entry that has several. */
-  step_prices: Record<string, number>;
+};
+
+/** One spelling of the entry (the 品名 the 受注台帳・納品台帳 show), in the edit screen. */
+type SpellingRow = {
+  key: number;
+  /** The spelling when the screen opened; null for a row added here. */
+  original: string | null;
+  name: string;
+  /** Its 単価, used when the entry has 2+ spellings (工程). */
+  price: number;
+  /** Follows the 品名 field: an entry whose only spelling is its name. */
+  linked: boolean;
 };
 
 const EMPTY_FORM: ItemForm = {
@@ -47,7 +58,6 @@ const EMPTY_FORM: ItemForm = {
   tooth_hardening: "",
   material_form: "",
   remarks: "",
-  step_prices: {},
 };
 
 const PAGE_SIZE = 30;
@@ -57,6 +67,29 @@ function stepSourceNote(step: ItemStep): string {
   if (step.source === "sales") return `納品台帳 ${formatDate(step.sales_date)}`;
   if (step.source === "item") return "標準単価";
   return "";
+}
+
+/** The entry's spellings (display_name split on "|"), else its name. */
+function spellingsOf(item: Item): string[] {
+  const parts = (item.display_name || "").split("|").map((part) => part.trim()).filter(Boolean);
+  return parts.length > 0 ? [...new Set(parts)] : [item.name];
+}
+
+/** 「近鉄_H2N2978_L3」 after 「…_L1」「…_L2」; empty when no spelling has a 工程 number. */
+function nextStepName(names: string[]): string {
+  let best: { prefix: string; number: number } | null = null;
+  for (const name of names) {
+    const match = name.trim().match(/^(.*?\S[\s_]+L)(\d+)$/i);
+    if (match && (!best || Number(match[2]) > best.number)) {
+      best = { prefix: match[1], number: Number(match[2]) };
+    }
+  }
+  return best ? `${best.prefix}${best.number + 1}` : "";
+}
+
+/** How many rows of the edit screen carry this spelling (2+ with a rename = a merge). */
+function countSpelling(rows: SpellingRow[], name: string): number {
+  return rows.filter((row) => row.name.trim() === name).length;
 }
 
 /** The price an entry sorts by: its highest 工程 price when it has steps. */
@@ -81,6 +114,18 @@ export default function ItemsPage() {
   const [form, setForm] = useState<ItemForm>(EMPTY_FORM);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // 表記 (client request 2026-12-26: typed in by hand for years, so mixed).
+  const [rows, setRows] = useState<SpellingRow[]>([]);
+  const [usage, setUsage] = useState<Record<string, ItemSpellingUsage>>({});
+  const [renameRows, setRenameRows] = useState(true);
+  const [notice, setNotice] = useState("");
+  const rowKey = useRef(0);
+  const usageFor = useRef<number | null>(null);
+
+  function newRow(original: string | null, name: string, price: number, linked: boolean): SpellingRow {
+    rowKey.current += 1;
+    return { key: rowKey.current, original, name, price, linked };
+  }
 
   async function load(search = query) {
     setLoading(true);
@@ -108,6 +153,10 @@ export default function ItemsPage() {
   function openCreate() {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setRows([newRow(null, "", 0, true)]);
+    setUsage({});
+    usageFor.current = null;
+    setNotice("");
     setFormError("");
     setModalOpen(true);
   }
@@ -131,15 +180,69 @@ export default function ItemsPage() {
       tooth_hardening: item.tooth_hardening ?? "",
       material_form: item.material_form ?? "",
       remarks: item.remarks ?? "",
-      step_prices: Object.fromEntries((item.steps ?? []).map((step) => [step.name, step.unit_price])),
     });
+    const spellings = spellingsOf(item);
+    const linked = spellings.length === 1 && spellings[0] === item.name;
+    setRows(spellings.map((name) => newRow(name, name, spellingPrice(item, name), linked)));
+    setRenameRows(true);
+    setNotice("");
     setFormError("");
     setModalOpen(true);
+    // How many 納品台帳 rows / 受注 use each spelling: shown per row and for a rename.
+    setUsage({});
+    usageFor.current = item.id;
+    apiFetch<ItemSpellingUsage[]>(`/items/${item.id}/spelling-usage`)
+      .then((list) => {
+        if (usageFor.current === item.id) {
+          setUsage(Object.fromEntries(list.map((entry) => [entry.name, entry])));
+        }
+      })
+      .catch(() => undefined);
   }
 
-  function setStepPrice(name: string, value: number) {
-    setForm((prev) => ({ ...prev, step_prices: { ...prev.step_prices, [name]: value } }));
+  // The 品名 field also renames the spelling of an entry whose only spelling is its name.
+  function changeName(value: string) {
+    setField("name", value);
+    setRows((prev) => (prev.length === 1 && prev[0].linked ? [{ ...prev[0], name: value }] : prev));
   }
+
+  function setRowName(key: number, value: string) {
+    setRows((prev) => prev.map((row) => (row.key === key ? { ...row, name: value, linked: false } : row)));
+  }
+
+  function setRowPrice(key: number, value: number) {
+    setRows((prev) => prev.map((row) => (row.key === key ? { ...row, price: value } : row)));
+  }
+
+  function addRow() {
+    setRows((prev) => [
+      ...prev.map((row) => ({ ...row, linked: false })),
+      newRow(null, nextStepName(prev.map((row) => row.name)), form.unit_price, false),
+    ]);
+  }
+
+  function removeRow(key: number) {
+    setRows((prev) => (prev.length > 1 ? prev.filter((row) => row.key !== key) : prev));
+  }
+
+  const multi = rows.length >= 2;
+  const isRenamed = (row: SpellingRow) => row.original !== null && row.name.trim() !== row.original;
+  const renames = rows
+    .filter((row) => isRenamed(row) && row.name.trim())
+    .map((row) => ({ old: row.original as string, new: row.name.trim() }));
+  const removedSpellings = editing
+    ? spellingsOf(editing).filter((name) => !rows.some((row) => row.original === name))
+    : [];
+  // Another entry of the same customer with this spelling (the old data has such pairs).
+  const otherOwner = (name: string) =>
+    name && form.customer_id !== null
+      ? items.find(
+          (item) =>
+            item.id !== editing?.id &&
+            item.customer_id === form.customer_id &&
+            spellingsOf(item).includes(name),
+        ) ?? null
+      : null;
 
   function setField<K extends keyof ItemForm>(key: K, value: ItemForm[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -147,14 +250,41 @@ export default function ItemsPage() {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const typed = rows.map((row) => row.name.trim());
+    if (typed.some((name) => !name)) {
+      setFormError("表記が空の行があります。入力するか「削除」してください。");
+      return;
+    }
+    if (typed.some((name) => name.includes("|"))) {
+      setFormError("表記に「|」は使えません。");
+      return;
+    }
+    // One name twice is a merge when the extra rows are renamed existing spellings.
+    const kept = typed.filter((name, index) => !isRenamed(rows[index]));
+    if (new Set(kept).size !== kept.length) {
+      setFormError("同じ表記が2回入っています。");
+      return;
+    }
+    const names = [...new Set(typed)];
+    const priceRow = (name: string) =>
+      rows.find((row) => row.name.trim() === name && !isRenamed(row)) ??
+      rows.find((row) => row.name.trim() === name);
+    const alignRows = renameRows && editing?.customer_id != null;
     setSaving(true);
     setFormError("");
     try {
-      const { step_prices, ...fields } = form;
       const payload = {
-        ...fields,
-        // Saving the form fixes each 工程's 単価 as shown (until then it follows the 納品台帳).
-        ...(editing?.steps?.length ? { step_prices } : {}),
+        ...form,
+        // An entry whose only spelling is its name keeps display_name empty, as before.
+        display_name:
+          names.length === 1 && names[0] === form.name.trim() && !(editing?.display_name ?? "").trim()
+            ? null
+            : names.join("|"),
+        // Saving fixes each 工程's 単価 as shown (until then it follows the 納品台帳).
+        ...(names.length >= 2
+          ? { step_prices: Object.fromEntries(names.map((name) => [name, Number(priceRow(name)?.price) || 0])) }
+          : {}),
+        ...(editing && renames.length > 0 ? { renames, rename_rows: alignRows } : {}),
         outer_diameter: form.outer_diameter === "" ? null : Number(form.outer_diameter),
         inner_diameter: form.inner_diameter === "" ? null : Number(form.inner_diameter),
         overall_length: form.overall_length === "" ? null : Number(form.overall_length),
@@ -165,11 +295,15 @@ export default function ItemsPage() {
         material_form: form.material_form.trim() || null,
         remarks: form.remarks.trim() || null,
       };
-      if (editing) {
-        await apiJson<Item>(`/items/${editing.id}`, "PUT", payload);
-      } else {
-        await apiJson<Item>("/items", "POST", payload);
-      }
+      const saved = editing
+        ? await apiJson<Item>(`/items/${editing.id}`, "PUT", payload)
+        : await apiJson<Item>("/items", "POST", payload);
+      const renamed = (saved.renamed ?? []).map(
+        (entry) =>
+          `「${entry.old}」→「${entry.new}」` +
+          (alignRows ? `（納品台帳 ${entry.sales}行・受注台帳 ${entry.orders}件も変更）` : ""),
+      );
+      setNotice(renamed.length > 0 ? `表記を変更しました：${renamed.join("、")}` : "");
       if (!editing || (editing.order_count ?? 0) < 2) {
         setRepeatOnly(false);
       }
@@ -265,6 +399,7 @@ export default function ItemsPage() {
       </div>
 
       {error ? <div className="alert alert-error">{error}</div> : null}
+      {notice ? <div className="alert alert-info">{notice}</div> : null}
 
       {view === "master" ? (
         <div className="card">
@@ -572,7 +707,7 @@ export default function ItemsPage() {
               <input
                 id="item-name"
                 value={form.name}
-                onChange={(event) => setField("name", event.target.value)}
+                onChange={(event) => changeName(event.target.value)}
                 placeholder="例：精密部品A"
                 required
               />
@@ -608,42 +743,131 @@ export default function ItemsPage() {
                 onChange={(event) => setField("unit_price", Number(event.target.value))}
               />
               <span className="hint">
-                {editing?.steps?.length
+                {multi
                   ? "工程ごとの単価がわからない時に使います。"
                   : "見積・受注の明細で初期値として使います。"}
               </span>
             </div>
 
-            {editing?.steps?.length ? (
-              <div className="field full">
-                <span className="field-label">工程ごとの単価（円）</span>
-                <div className="item-step-prices">
-                  {editing.steps.map((step, index) => (
-                    <div className="item-step-price" key={step.name}>
-                      <label htmlFor={`item-step-${index}`}>{step.name}</label>
+            <div className="field full">
+              <span className="field-label">受注台帳・納品台帳での品名（表記）</span>
+              <div className="item-spellings">
+                {rows.map((row, index) => {
+                  const name = row.name.trim();
+                  const merged =
+                    isRenamed(row) && countSpelling(rows, name) > 1;
+                  const used = row.original ? usage[row.original] : undefined;
+                  const owner = otherOwner(name);
+                  const step = editing?.steps?.find((entry) => entry.name === row.original);
+                  return (
+                    <div className={`item-spelling${multi ? "" : " single"}`} key={row.key}>
                       <input
-                        id={`item-step-${index}`}
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.step_prices[step.name] ?? 0}
-                        onChange={(event) => setStepPrice(step.name, Number(event.target.value))}
+                        id={`item-spelling-${index}`}
+                        aria-label={`表記 ${index + 1}`}
+                        value={row.name}
+                        onChange={(event) => setRowName(row.key, event.target.value)}
+                        placeholder="例：近鉄_H2N2978_L1"
                       />
-                      {step.source !== "set" ? (
-                        <span className="hint">
-                          {step.source === "sales"
-                            ? `納品台帳の直近の単価（${formatDate(step.sales_date)}）`
-                            : "標準単価と同じ（納品台帳に実績なし）"}
-                        </span>
+                      {multi ? (
+                        <input
+                          id={`item-step-${index}`}
+                          className="item-spelling-price"
+                          type="number"
+                          min={0}
+                          step={1}
+                          aria-label={`${name || `表記 ${index + 1}`} の単価（円）`}
+                          value={row.price}
+                          onChange={(event) => setRowPrice(row.key, Number(event.target.value))}
+                        />
                       ) : null}
+                      {multi ? (
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          type="button"
+                          onClick={() => removeRow(row.key)}
+                        >
+                          削除
+                        </button>
+                      ) : null}
+                      <div className="item-spelling-notes">
+                        {row.linked ? <span>品名と同じ（品名を変えると一緒に変わります）</span> : null}
+                        {row.original === null ? <span>新しい表記</span> : null}
+                        {isRenamed(row) ? (
+                          <span className="changed">
+                            {merged
+                              ? `「${row.original}」を「${name}」にまとめます`
+                              : `「${row.original}」から変更`}
+                          </span>
+                        ) : used ? (
+                          <span>
+                            納品台帳 {used.sales}行・受注台帳 {used.orders}件で使用
+                          </span>
+                        ) : null}
+                        {multi && step && step.source !== "set" && row.price === step.unit_price ? (
+                          <span>
+                            {step.source === "sales"
+                              ? `単価は納品台帳の直近（${formatDate(step.sales_date)}）`
+                              : "単価は標準単価と同じ（納品台帳に実績なし）"}
+                          </span>
+                        ) : null}
+                        {owner ? (
+                          <span className="warn">
+                            同じ表記が品名「{owner.name}」（{owner.code}）にもあります
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
-                  ))}
+                  );
+                })}
+                <div>
+                  <button className="btn btn-secondary btn-sm" type="button" onClick={addRow}>
+                    ＋表記（工程）を追加
+                  </button>
                 </div>
-                <span className="hint">
-                  受注台帳・納品台帳でこの工程の品名を選ぶと、この単価が入ります。
-                </span>
               </div>
-            ) : null}
+              <span className="hint">
+                {multi
+                  ? "受注台帳・納品台帳でこの工程の品名を選ぶと、その単価が入ります。"
+                  : "L1・L2のように工程ごとに単価を分けるときは「＋表記（工程）を追加」を押してください。"}
+              </span>
+              {editing && renames.length > 0 ? (
+                <div className="item-rename-box">
+                  {editing.customer_id != null ? (
+                    <label className="check-line" htmlFor="item-rename-rows">
+                      <input
+                        id="item-rename-rows"
+                        type="checkbox"
+                        checked={renameRows}
+                        onChange={(event) => setRenameRows(event.target.checked)}
+                      />
+                      これまでの受注台帳・納品台帳の行も、新しい表記に揃える
+                    </label>
+                  ) : null}
+                  <ul>
+                    {renames.map((entry) => {
+                      const used = usage[entry.old];
+                      return (
+                        <li key={entry.old}>
+                          「{entry.old}」→「{entry.new}」
+                          {used ? `：納品台帳 ${used.sales}行・受注台帳 ${used.orders}件` : ""}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <span className="hint">
+                    {editing.customer_id != null
+                      ? "受注残が正しく計算されるよう、揃えるのがおすすめです。発行済みの請求書の内容は変わりません。"
+                      : "共通の品名なので、受注台帳・納品台帳の行は変更しません。"}
+                  </span>
+                </div>
+              ) : null}
+              {removedSpellings.length > 0 ? (
+                <span className="hint">
+                  削除する表記：{removedSpellings.map((name) => `「${name}」`).join("、")}
+                  （受注台帳・納品台帳の行はそのまま残ります）
+                </span>
+              ) : null}
+            </div>
 
             <div className="field">
               <label htmlFor="item-outer">外径（mm）</label>

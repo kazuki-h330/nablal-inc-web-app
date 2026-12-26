@@ -441,9 +441,10 @@ export default function ReportView({
     forecastSource.map((row) => [`${row.year_month}|${row.customer_name}`, row.total]),
   );
   const forecastSeries = [
+    // The same colour per customer as the charts above (原田特殊鋼 red, ギヤテック blue, 葵 green).
     ...topForecastCustomers.map((name, index) => ({
       label: name,
-      color: SERIES_COLORS[index % SERIES_COLORS.length],
+      color: customerColor(name, index),
     })),
     { label: "その他", color: OTHER_COLOR },
   ];

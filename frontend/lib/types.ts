@@ -83,7 +83,14 @@ export type Item = {
   created_at: string;
   /** One row per 工程 spelling (…_L1|…_L2) with its own 単価; empty for a single spelling. */
   steps?: ItemStep[];
+  /** POST with group_steps: the new 「…_L3」 was added to this existing entry. */
+  grouped?: boolean;
+  /** PUT with renames: what was renamed, and how many 納品台帳 rows / 受注 followed. */
+  renamed?: { old: string; new: string; sales: number; orders: number }[];
 };
+
+/** How many 納品台帳 rows and 受注 use one spelling of an entry. */
+export type ItemSpellingUsage = { name: string; sales: number; orders: number };
 
 /** Where a step's 単価 comes from: set in 品名マスタ, the latest 納品台帳 row, or 標準単価. */
 export type ItemStep = {

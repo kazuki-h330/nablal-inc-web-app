@@ -18,6 +18,7 @@ export const ACTION_LABELS: Record<string, string> = {
   create_sales: "売上登録",
   update_sales: "売上更新",
   delete_sales: "売上削除",
+  rename_item_spelling: "品名の表記を変更",
   ai_analyze: "AI図面解析",
   ai_estimate: "AI見積作成",
   data_import: "データ取込",
@@ -40,5 +41,6 @@ export const TARGET_ROUTES: Record<string, string> = {
   delivery: "/deliveries",
   invoice: "/invoices",
   sales: "/sales",
+  item: "/items",
   ai_drawing: "/quotes",
 };
