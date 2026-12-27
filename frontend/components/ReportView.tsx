@@ -104,11 +104,20 @@ function compactCount(value: number): string {
 const numberFormat = (value: number) => `${value.toLocaleString("ja-JP")} 個`;
 const QUOTE_PAGE_SIZE = 30;
 
-function ganttPastCutoff(): string {
+// The same day one month ago (31 Mar → 28/29 Feb). A finished order leaves the ガントチャート
+// once its 納期 is older than this (client request 2026-12-27); an unfinished one stays.
+function ganttHideBefore(): string {
   const now = new Date();
-  const cutoff = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  return `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-01`;
+  const year = now.getFullYear();
+  const month = now.getMonth() - 1;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const cutoff = new Date(year, month, Math.min(now.getDate(), lastDay));
+  return `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-${String(
+    cutoff.getDate(),
+  ).padStart(2, "0")}`;
 }
+
+const GANTT_UNFINISHED = new Set(["open", "in_progress"]);
 
 function monthRange(start: string, end: string): string[] {
   const [startYear, startMonth] = start.slice(0, 7).split("-").map(Number);
@@ -390,8 +399,10 @@ export default function ReportView({
     }
   }
 
-  const pastCutoff = ganttPastCutoff();
-  ganttRows = ganttRows.filter((row) => !row.due_date || row.due_date >= pastCutoff);
+  const hideBefore = ganttHideBefore();
+  ganttRows = ganttRows.filter(
+    (row) => !row.due_date || GANTT_UNFINISHED.has(row.status) || row.due_date >= hideBefore,
+  );
 
   const drilldownQuotes =
     quoteDrilldown && filteredQuotes
@@ -1414,7 +1425,7 @@ export default function ReportView({
           <div className="card-body">
             <h2 className="report-title">ガントチャート</h2>
             <p className="small muted" style={{ marginTop: 2 }}>
-              客先・案件ごとに開始年月から納期までの期間を表示しています。過去の受注は直近1か月分のみ表示します。
+              客先・案件ごとに開始年月から納期までの期間を表示しています。表示は3か月前の月初からです。完了した案件は納期から1か月を過ぎると表示されません（未完了の案件は納期を過ぎても表示します）。
             </p>
             <GanttChart
               data={ganttRows}

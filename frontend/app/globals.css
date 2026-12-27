@@ -3877,6 +3877,21 @@ tbody tr:hover {
   background: #70ad47;
 }
 
+/* Began before the chart's first day: the bar fades in from the left edge. */
+.gantt-bar-clipped {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px);
+  mask-image: linear-gradient(to right, transparent 0, #000 8px);
+}
+
+/* Ran entirely before the chart's first day (unfinished, overdue): a solid marker at the edge. */
+.gantt-bar-before {
+  min-width: 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 .gantt-value {
   color: var(--muted);
   font-size: 12px;
@@ -4347,7 +4362,8 @@ tbody tr:hover {
     text-align: left;
   }
 
-  .gantt-row {
+  .gantt-row,
+  .home-graph-grid .gantt-row {
     grid-template-columns: 1fr;
     gap: 4px;
   }
@@ -4360,8 +4376,10 @@ tbody tr:hover {
     text-align: left;
   }
 
-  .gantt-scale {
-    display: none;
+  /* Rows stack, so every track is full width: the first and last day sit over them. */
+  .gantt-scale,
+  .home-graph-grid .gantt-scale {
+    padding-left: 0;
   }
 
   .gantt-axis {
