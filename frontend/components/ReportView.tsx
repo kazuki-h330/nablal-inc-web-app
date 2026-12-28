@@ -400,9 +400,15 @@ export default function ReportView({
   }
 
   const hideBefore = ganttHideBefore();
-  ganttRows = ganttRows.filter(
-    (row) => !row.due_date || GANTT_UNFINISHED.has(row.status) || row.due_date >= hideBefore,
-  );
+  // 納期の早い順 (client request 2026-12-28), so overdue unfinished orders come first; the same
+  // 納期 goes by order number. Rows without a 納期 aren't drawn and go last.
+  ganttRows = ganttRows
+    .filter((row) => !row.due_date || GANTT_UNFINISHED.has(row.status) || row.due_date >= hideBefore)
+    .sort(
+      (a, b) =>
+        (a.due_date ?? "9999-12-31").localeCompare(b.due_date ?? "9999-12-31") ||
+        a.order_no.localeCompare(b.order_no),
+    );
 
   const drilldownQuotes =
     quoteDrilldown && filteredQuotes
@@ -1425,7 +1431,7 @@ export default function ReportView({
           <div className="card-body">
             <h2 className="report-title">ガントチャート</h2>
             <p className="small muted" style={{ marginTop: 2 }}>
-              客先・案件ごとに開始年月から納期までの期間を表示しています。表示は3か月前の月初からです。完了した案件は納期から1か月を過ぎると表示されません（未完了の案件は納期を過ぎても表示します）。
+              客先・案件ごとに開始年月から納期までの期間を、納期の早い順に表示しています。表示は3か月前の月初からです。完了した案件は納期から1か月を過ぎると表示されません（未完了の案件は納期を過ぎても表示します）。
             </p>
             <GanttChart
               data={ganttRows}
